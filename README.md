@@ -2,6 +2,8 @@
 
 The reference implementation of [Morphaion](https://github.com/morphaion/spec) in Go: the three primitives, the type system, the ports and a bitemporal state fold.
 
+Morphaion is one formal model for systems that keep changing, shared by people and AI agents.
+
 > Everything is a typed entity, connected to others, changing over time through events produced by actors.
 
 ## Status

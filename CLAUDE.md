@@ -30,7 +30,7 @@ These are axioms from the spec. Never break them.
 - Go 1.22+, standard library only. Add a dependency only after it is recorded as a decision in the spec's roadmap.
 - Before finishing any change: `gofmt -l . && go vet ./... && go test ./...`
 - New behaviour needs a test. Bitemporal behaviour needs a test that checks both "valid at" and "as of".
-- The core holds primitives, types, rules and ports. Adapters (stores, verifiers, rule engines, MCP, Jira, GitHub) go in their own packages, never into the core types.
+- The core holds primitives, types, rules and ports. Adapters (stores, verifiers, rule engines, MCP, code hosts, ERP) go in their own packages, never into the core types.
 - Code, comments and commit messages in English.
 - Do not add a license file; the license is an open decision.
 
