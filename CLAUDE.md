@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+Guidance for Claude Code and other AI agents working in this repository.
+
+## What this is
+
+`morphaion/core` is the Go reference implementation of the Morphaion model. The specification it implements lives in the sibling repository `../spec` (github.com/morphaion/spec). When in doubt about what a concept means, the spec wins; if the code needs the spec to change, say so and change the spec first.
+
+## Read first
+
+1. `../spec/docs/model.md`: the full specification, especially §3 (primitives), §4 (standard concepts) and §5 (axioms)
+2. `../spec/docs/roadmap.md`: what is decided and what is open
+3. `agent-workbench/sessions/`: handoff notes from earlier sessions, newest first
+
+If `../spec` is not present, read the same files on GitHub.
+
+## Rules that must hold in code
+
+These are axioms from the spec. Never break them.
+
+- Every event has exactly one actor and both timestamps (`Event.Validate`).
+- State changes only through events. Events are never updated or deleted; corrections are new events.
+- An event group is appended entirely or not at all.
+- State is never stored as truth; it is folded from events (bitemporal: valid time and recorded time).
+- Collective decisions are derived from individual vote events plus a consensus requirement; there are no multi-actor events.
+- Knowledge produced by an agent stays *proposed* until an authorized actor approves it.
+
+## Working here
+
+- Go 1.22+, standard library only. Add a dependency only after it is recorded as a decision in the spec's roadmap.
+- Before finishing any change: `gofmt -l . && go vet ./... && go test ./...`
+- New behaviour needs a test. Bitemporal behaviour needs a test that checks both "valid at" and "as of".
+- The core holds primitives, types, rules and ports. Adapters (stores, verifiers, rule engines, MCP, Jira, GitHub) go in their own packages, never into the core types.
+- Code, comments and commit messages in English.
+- Do not add a license file; the license is an open decision.
+
+## Module
+
+`github.com/morphaion/core`. Keep this path; other code will import it.
+
+## Agent workbench
+
+Use `agent-workbench/` for anything produced while working that is not product code:
+
+- `plans/`: a plan before a non-trivial change (one file per task)
+- `notes/`: findings, benchmarks, design drafts
+- `sessions/`: a short handoff note at the end of a working session
+- `scratch/`: throwaway files; ignored by git
+
+At the end of a session, write a handoff note in `sessions/` named `YYYY-MM-DD-topic.md`.

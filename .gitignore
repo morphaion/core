@@ -1,0 +1,47 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Go
+/bin/
+*.test
+*.out
+*.prof
+coverage.*
+go.work
+go.work.sum
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# AI agents and assistants
+# Shared agent config (CLAUDE.md, .claude/commands, .claude/settings.json) stays in git;
+# personal and local state does not.
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/*.local.*
+.claude/todos/
+.claude/logs/
+.cursor/*
+!.cursor/rules/
+.aider*
+.continue/
+.codeium/
+.windsurf/
+.copilot/
+.gemini/
+.junie/
+.codex/
+.mcp.local.json
+
+# Agent workbench: scratch is throwaway, the rest is tracked
+/agent-workbench/scratch/*
+!/agent-workbench/scratch/.gitkeep
