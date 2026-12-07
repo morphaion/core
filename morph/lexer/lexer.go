@@ -121,6 +121,14 @@ func (s *scanner) scan() (token.Kind, string) {
 			return token.Illegal, "a mention needs a name after @"
 		}
 		s.wordRunes()
+		// A hyphen joins two runs of word characters: @arch-lead.
+		for s.peek() == '-' {
+			if next, _ := s.peekAt(s.off + 1); !isXIDContinue(next) {
+				break
+			}
+			s.advance()
+			s.wordRunes()
+		}
 		return token.Mention, ""
 	}
 	return s.symbol()
