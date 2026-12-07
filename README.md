@@ -21,6 +21,11 @@ The module is split by role. Each package imports only the ones above it in the 
 | `port` | Driven ports: `EventStore`, `Verifier`, `RuleEngine` |
 | `eventlog` | `Log`, the use case over the store: `Record` checks the axioms that span events (causes, groups, unique IDs) and appends atomically; `State` folds at a point |
 | `adapter/memstore` | An in-memory `EventStore` |
+| `morph/token`, `morph/keyword` | Tokens and positions; the kernel's reserved words, contextual keywords and words reserved for future use |
+| `morph/lexer` | Source to tokens (grammar part B): Unicode names and emoji, quantities, durations, versions, mentions, strings |
+| `morph/ast`, `morph/parser` | The syntax tree and a recursive-descent LL(2) parser for the kernel (part A) and kind declarations, with error recovery |
+| `morph/kinds` | Kind declarations compiled for matching (part C), and the LL(2) check over headers, clauses and nested kinds |
+| `morph/diag` | Errors at a source position |
 
 ```go
 log := eventlog.New(memstore.New())

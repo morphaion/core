@@ -54,3 +54,18 @@ Spec commit: morphaion/spec a325672. Plan: `plans/2026-12-07-core-foundation.md`
 - To watch in milestone 4: an `Expr` slot followed by a clause keyword that the expression grammar also knows
   (`within`, `for`, `in`, `not in`) is ambiguous; the matcher has to stop the expression before a clause keyword of
   the kind.
+
+## Later the same day: keywords, layer 3 packages, parser milestone 3
+
+- `morph/keyword`: reserved words, kernel contextual keywords and 14 words reserved for future use as constants;
+  `ast.Op` for operators. `exists` became an aggregate (spec 365062a).
+- Spec: the layer 3 packages (`process`, `time`, `observe`, `inquiry`) are kind declarations now (cd42d31); all
+  eleven packages parse.
+- `morph/diag`: the positioned error and error list, shared by the parser and the kinds compiler.
+- `morph/kinds` (milestone 3): `Compile(files...) (Set, error)` turns kind declarations into compiled kinds (slots
+  resolved to categories, kinds, type references or word choices; places; `: rule` and kind bases), validates them
+  (one meaning, bare kinds without places and with a header, no kind named `kind`), and checks LL(2): the headers of a
+  kind, the clauses of a kind with the kinds placed inside it, kinds among a rule's clauses, and kinds among a type's
+  members. A keyword is preferred to a Name where both may stand. All standard packages pass.
+- Names resolve over all compiled files for now (own package first, then a unique short name); scoping by imports is
+  milestone 4, together with matching instances.

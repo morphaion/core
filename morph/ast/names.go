@@ -11,3 +11,15 @@ func (k PlaceKind) String() string {
 func (k KindItemKind) String() string {
 	return [...]string{"?", "header", "once", "optional", "many", "body inline", "bare", "native", "means"}[min(int(k), 8)]
 }
+
+// String returns the name with its parts joined by dots.
+func (n QName) String() string {
+	s := ""
+	for i, p := range n.Parts {
+		if i > 0 {
+			s += "."
+		}
+		s += p.Name
+	}
+	return s
+}

@@ -4,10 +4,10 @@
 package parser
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/morphaion/core/morph/ast"
+	"github.com/morphaion/core/morph/diag"
 	"github.com/morphaion/core/morph/keyword"
 	"github.com/morphaion/core/morph/lexer"
 	"github.com/morphaion/core/morph/token"
@@ -31,14 +31,6 @@ type Parser interface {
 	Parse(file string, src []byte) (*ast.File, error)
 }
 
-// Error is a syntax error at a position.
-type Error struct {
-	Pos token.Pos
-	Msg string
-}
-
-func (e *Error) Error() string { return e.Pos.String() + ": " + e.Msg }
-
 // maxErrors stops a file that is not Morph from flooding the output.
 const maxErrors = 50
 
@@ -54,14 +46,10 @@ func New(kinds Kinds) Parser { return &parser{kinds: kinds} }
 // Parse returns the tree and every syntax error, joined. The tree holds
 // what could be read even when there are errors.
 func (p *parser) Parse(file string, src []byte) (*ast.File, error) {
-	r := &reader{scan: lexer.New(file, src), kinds: p.kinds}
+	r := &reader{scan: lexer.New(file, src), kinds: p.kinds, errs: diag.List{Max: maxErrors}}
 	r.fill()
 	f := r.file()
-	errs := make([]error, len(r.errs))
-	for i, e := range r.errs {
-		errs[i] = e
-	}
-	return f, errors.Join(errs...)
+	return f, r.errs.Err()
 }
 
 // bailout unwinds a definition after an error; the file parse recovers
@@ -74,7 +62,7 @@ type reader struct {
 	kinds Kinds
 	tok   [2]token.Token // the current token and the next one (LL(2))
 	prev  token.Token
-	errs  []*Error
+	errs  diag.List
 }
 
 func (r *reader) fill() {
@@ -104,9 +92,7 @@ func (r *reader) next() token.Token {
 }
 
 func (r *reader) report(pos token.Pos, msg string) {
-	if len(r.errs) < maxErrors {
-		r.errs = append(r.errs, &Error{Pos: pos, Msg: msg})
-	}
+	r.errs.Add(pos, "%s", msg)
 }
 
 func (r *reader) fail(format string, args ...any) {
