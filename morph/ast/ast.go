@@ -317,16 +317,27 @@ type Group struct {
 	Repeat token.Kind // token.Question, token.Star or token.Plus
 }
 
-// Instance is an instance of a kind (C.2). Its parts are filled by the
-// kind's matcher; the kernel parser only creates it.
+// Instance is an instance of a kind (C.2), matched against the kind's
+// compiled patterns.
 type Instance struct {
-	At     token.Pos
-	Kind   QName
-	Slots  []SlotValue
-	Nested []*Instance
+	At      token.Pos
+	Kind    QName          // the kind's name as written; empty for a bare kind
+	Full    string         // the resolved kind, qualified by its package
+	Header  int            // which header matched, from 1; 0 when the kind has none
+	Slots   []SlotValue    // the header's slots
+	Clauses []*ClauseValue // in source order
+	Nested  []*Instance    // instances of kinds placed inside this one
 }
 
-// SlotValue is what an instance wrote for one slot of its kind.
+// ClauseValue is one clause written in an instance.
+type ClauseValue struct {
+	At     token.Pos
+	Clause string // the clause, by its leading keywords: 'requires'
+	Slots  []SlotValue
+}
+
+// SlotValue is what an instance wrote for one slot of its kind. A slot in
+// a list or a repeated group collects every value, in order.
 type SlotValue struct {
 	Label  string
 	Values []Node
@@ -361,6 +372,8 @@ func (n *Keyword) Pos() token.Pos     { return n.Word.At }
 func (n *Symbol) Pos() token.Pos      { return n.Text.At }
 func (n *Group) Pos() token.Pos       { return n.At }
 func (n *Instance) Pos() token.Pos    { return n.At }
+func (n *ClauseValue) Pos() token.Pos { return n.At }
+func (n *DeclName) Pos() token.Pos    { return n.Name.At }
 
 func (*TypeDef) def()     {}
 func (*ExtendDef) def()   {}

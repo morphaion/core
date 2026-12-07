@@ -1,0 +1,40 @@
+# Instances of the layer 2 kinds: rules and governance.
+module test.layer2
+
+import morph.rules
+import morph.governance
+
+board Council {
+  members [@john_doe, @jane_doe, agent(Reviewer)]
+  quorum 2
+  agents advisory
+}
+
+requirement TwoReviews on Request {
+  when    status = review
+  require count(r for r in reviews where r.approved) >= 2
+  because "Two people see every change"
+  source  standard("ISO/IEC 27001:2022", "A.8.32")
+  waivable by Council
+}
+
+invariant NoNegativeStock on Item {
+  require stock >= 0
+}
+
+rule Approved on Request satisfies TwoReviews {
+  require approved
+}
+
+request REQ-1 "Faster checkout" {
+  goal Checkout
+  affects Cart, Payment.flow
+  must tests.passed, review.done
+  owner @john_doe
+  reviewer @jane_doe, @richard_roe
+}
+
+precedence Law {
+  ranks constitution > statute > regulation
+  then specific
+}

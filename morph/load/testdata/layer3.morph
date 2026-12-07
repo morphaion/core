@@ -1,0 +1,36 @@
+# Instances of the layer 3 kinds: process and time.
+module test.layer3
+
+import morph.lifecycle
+import morph.process
+import morph.time
+
+calendar BusinessDays {
+  zone "Europe/Istanbul"
+  working "Mon-Fri 09:00-18:00"
+  holidays "TR"
+}
+
+schedule PrimaryOnCall for role(OnCall)
+  rotates [@john_doe, @jane_doe] every 1w starting "2026-12-07 09:00"
+
+clock Handling for Incident {
+  initially stopped
+  runs on Opened
+  stops on Resolved, Cancelled
+}
+
+process Release v1 for Change {
+  step build   by agent(CI)            records BuildSucceeded
+  step approve by role(ReleaseManager) requires build.done
+                                       moves planned -> approved
+  first {
+    wait Failed match change.service -> {
+      step rollback by agent(Deployer) records RolledBack
+      end rolled_back
+    }
+    after 30m -> {
+      step widen by agent(Deployer)
+    }
+  }
+}

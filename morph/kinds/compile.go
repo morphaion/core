@@ -21,8 +21,10 @@ type Set interface {
 	// All yields every kind, by full name.
 	All() iter.Seq[*Kind]
 	// At reports whether a kind of that name may be written at a place
-	// of the kernel; it serves the parser's Kinds port.
+	// of the kernel.
 	At(place ast.PlaceKind, name string) bool
+	// Named yields the kinds of that own name, one per package.
+	Named(name string) []*Kind
 }
 
 type set struct {
@@ -57,6 +59,7 @@ func Compile(files ...*ast.File) (Set, error) {
 		c.validate(k)
 	}
 	c.checkLL2(kinds)
+	setFirsts(kinds)
 	return c.set, c.errs.Err()
 }
 
@@ -244,9 +247,11 @@ func (c *compiler) inherit(k *Kind, visiting map[*Kind]bool) {
 	visiting[k] = true
 	if k.Base == string(keyword.Rule) {
 		k.Clauses = append(k.Clauses, ruleClauses(k.At)...)
+		k.Rule = true
 	} else if b := c.set.byFull[k.Base]; b != nil {
 		c.inherit(b, visiting)
 		k.Clauses = append(k.Clauses, b.Clauses...)
+		k.Rule = b.Rule
 	}
 	c.inherited[k] = true
 }
@@ -316,3 +321,5 @@ func (s *set) At(place ast.PlaceKind, name string) bool {
 	}
 	return false
 }
+
+func (s *set) Named(name string) []*Kind { return s.byShort[name] }

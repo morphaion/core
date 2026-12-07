@@ -9,22 +9,22 @@ import (
 	"github.com/morphaion/core/morph/ast"
 	"github.com/morphaion/core/morph/diag"
 	"github.com/morphaion/core/morph/keyword"
+	"github.com/morphaion/core/morph/kinds"
 	"github.com/morphaion/core/morph/lexer"
 	"github.com/morphaion/core/morph/token"
 )
 
-// Kinds says which kinds may stand at a place, so the parser can tell an
-// instance from a kernel construct. The kinds of imported packages
-// implement it; NoKinds knows none.
-type Kinds interface {
-	At(place ast.PlaceKind, name string) bool
+// Resolver gives the kinds a file may use, once its imports are read.
+// The loader implements it over the standard packages; NoKinds knows none.
+type Resolver interface {
+	Scope(imports []*ast.Import) (kinds.Scope, error)
 }
 
-// NoKinds is a Kinds that knows no kind: only the kernel parses.
+// NoKinds is a Resolver with an empty scope: only the kernel parses.
 type NoKinds struct{}
 
-// At reports false for every name.
-func (NoKinds) At(ast.PlaceKind, string) bool { return false }
+// Scope returns the empty scope.
+func (NoKinds) Scope([]*ast.Import) (kinds.Scope, error) { return kinds.Empty(), nil }
 
 // Parser parses one file.
 type Parser interface {
@@ -35,18 +35,18 @@ type Parser interface {
 const maxErrors = 50
 
 type parser struct {
-	kinds Kinds
+	resolver Resolver
 }
 
 var _ Parser = (*parser)(nil)
 
-// New returns a Parser that asks kinds where instances may stand.
-func New(kinds Kinds) Parser { return &parser{kinds: kinds} }
+// New returns a Parser that asks the resolver which kinds a file may use.
+func New(resolver Resolver) Parser { return &parser{resolver: resolver} }
 
 // Parse returns the tree and every syntax error, joined. The tree holds
 // what could be read even when there are errors.
 func (p *parser) Parse(file string, src []byte) (*ast.File, error) {
-	r := &reader{scan: lexer.New(file, src), kinds: p.kinds, errs: diag.List{Max: maxErrors}}
+	r := &reader{scan: lexer.New(file, src), resolver: p.resolver, scope: kinds.Empty(), errs: diag.List{Max: maxErrors}}
 	r.fill()
 	f := r.file()
 	return f, r.errs.Err()
@@ -58,11 +58,13 @@ type bailout struct{}
 
 // reader is the state of one parse.
 type reader struct {
-	scan  lexer.Scanner
-	kinds Kinds
-	tok   [2]token.Token // the current token and the next one (LL(2))
-	prev  token.Token
-	errs  diag.List
+	scan     lexer.Scanner
+	resolver Resolver
+	scope    kinds.Scope
+	tok      [2]token.Token // the current token and the next one (LL(2))
+	prev     token.Token
+	errs     diag.List
+	stops    []kinds.First // what ends an expression: clauses and items that may follow it
 }
 
 func (r *reader) fill() {

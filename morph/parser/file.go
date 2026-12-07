@@ -24,12 +24,30 @@ func (r *reader) file() *ast.File {
 			f.Imports = append(f.Imports, r.importLine())
 		}
 	})
+	r.resolve(f)
 	for !r.is(token.EOF) {
 		if d := r.guardDef(); d != nil {
 			f.Defs = append(f.Defs, d)
 		}
 	}
 	return f
+}
+
+// resolve asks for the kinds the file's imports bring. A package that
+// does not load is reported at the file's first import; the kinds that
+// did load stay usable.
+func (r *reader) resolve(f *ast.File) {
+	scope, err := r.resolver.Scope(f.Imports)
+	if scope != nil {
+		r.scope = scope
+	}
+	if err != nil {
+		at := f.At
+		if len(f.Imports) > 0 {
+			at = f.Imports[0].At
+		}
+		r.report(at, err.Error())
+	}
 }
 
 // guard runs a parse step and, after a syntax error, skips to the next
