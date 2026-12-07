@@ -41,10 +41,11 @@ These are axioms from the spec. Never break them.
 
 ## Work tracking
 
-Work is tracked in GitHub Issues and the organization board (https://github.com/orgs/morphaion/projects/1; Status: Backlog, To Do, In Progress, In Review, Done).
+Work is tracked in GitHub Issues and the organization board (https://github.com/orgs/morphaion/projects/1; Status: Backlog, To Do, In Progress, In Review, Done, Canceled).
 
 - Every change starts from an issue in this repository. A plan in `agent-workbench/plans/` links its issue, and the issue links the plan.
 - Branch `<issue-number>-<short-topic>`; the pull request says `Closes #<n>` and gives the gate results. `main` is protected: changes land only through pull requests, and a maintainer merges.
+- Work that is dropped: close the issue as not planned (`gh issue close --reason "not planned"`) with a comment saying why, and set Status to Canceled.
 - Work that spans repositories has one issue per repository, linked to each other; the spec issue comes first.
 
 ## Agent workbench
