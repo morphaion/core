@@ -20,9 +20,13 @@ var ErrDuplicate = errors.New("event ID already exists")
 // plain: the core checks the axioms before it appends (package eventlog).
 type EventStore interface {
 	// Append stores events atomically, all of them or none (axiom 4),
-	// and refuses an ID that is already stored (ErrDuplicate).
+	// and refuses an ID that is already stored or repeated within the
+	// call (ErrDuplicate). Every field round-trips; times as instants,
+	// payload values that are strings, booleans or nested maps exactly.
 	Append(ctx context.Context, events ...model.Event) error
-	// Scan yields the events seen at the point, in any order.
+	// Scan yields the events seen at the point, in any order. A context
+	// cancelled before or during the scan ends it with an error that
+	// wraps ctx.Err().
 	Scan(ctx context.Context, at state.At) iter.Seq2[model.Event, error]
 	// Lookup returns the stored events among ids; unknown ids are left out.
 	Lookup(ctx context.Context, ids ...model.ID) (map[model.ID]model.Event, error)
