@@ -72,3 +72,17 @@ Both are spec fixes (grammar A.1 and C.1), to be made before milestone 2 accepts
 2. **Emoji in names (B.2):** a small `Extended_Pictographic` table generated from Unicode's `emoji-data.txt` with
    `go generate` and checked in, so the core stays standard-library only.
 3. **Package name:** `morph/...` after the language, with `cmd/morph`.
+
+## Progress
+
+| Milestone | State | Commit |
+|---|---|---|
+| 1. Lexer | done | 3f44c03 |
+| 2. Kernel parser | done; keywords and operators typed in a17124f, future reserved words in b5e2143 | f237f7e |
+| 3. Kinds | done; validation and the LL(2) check over all standard packages | b9d7fa3 |
+| 4. Instances and imports | planned in `2026-12-07-morph-instances.md` | |
+| 5. The examples | | |
+| 6. `morph parse` and CI | | |
+
+The layer 3 packages were written in the spec alongside milestone 3 (spec cd42d31); writing them was itself a
+finding about part C, as this plan expected.

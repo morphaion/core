@@ -27,6 +27,8 @@ The module is split by role. Each package imports only the ones above it in the 
 | `morph/kinds` | Kind declarations compiled for matching (part C), and the LL(2) check over headers, clauses and nested kinds |
 | `morph/diag` | Errors at a source position |
 
+The Morph toolchain is described in [`morph/README.md`](morph/README.md).
+
 ```go
 log := eventlog.New(memstore.New())
 err := log.Record(ctx, model.Seed(now)...)
