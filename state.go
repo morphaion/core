@@ -80,7 +80,8 @@ func (s *State) Apply(e Event) {
 		}
 	case Transitioned:
 		for _, id := range e.Targets {
-			s.setPosition(id, str("lifecycle"), Position{State: str("to")})
+			p := s.Position(id, str("lifecycle"))
+			s.setPosition(id, str("lifecycle"), arrive(p, str("from"), str("to"), names(e.Payload["entered"])))
 		}
 	case Started:
 		for _, id := range e.Targets {
@@ -93,11 +94,45 @@ func (s *State) Apply(e Event) {
 			p := s.Position(id, str("lifecycle"))
 			p.InFlight = nil
 			if to := str("else"); to != "" {
-				p.State = to
+				p = arrive(p, str("from"), to, names(e.Payload["entered"]))
 			}
 			s.setPosition(id, str("lifecycle"), p)
 		}
 	}
+}
+
+// arrive moves a position to a leaf and remembers, for each state entered
+// from outside, the leaf it was entered from (for Previous). The map is
+// copied, so positions taken from earlier folds never change.
+func arrive(p Position, from, to string, entered []string) Position {
+	before := make(map[string]string, len(p.Before)+len(entered))
+	for k, v := range p.Before {
+		before[k] = v
+	}
+	if from != "" {
+		for _, s := range entered {
+			before[s] = from
+		}
+	}
+	return Position{State: to, Before: before}
+}
+
+// names reads a list of names from a payload, as Go strings or as
+// decoded JSON.
+func names(v any) []string {
+	switch l := v.(type) {
+	case []string:
+		return l
+	case []any:
+		out := make([]string, 0, len(l))
+		for _, x := range l {
+			if s, ok := x.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 // Position is where an entity stands in the named lifecycle ("" for the

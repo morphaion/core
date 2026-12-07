@@ -16,7 +16,7 @@ Early scaffold. It follows version 0.1 of the specification. Nothing here is sta
 |---|---|
 | `primitives.go` | `Entity`, `Relation`, `Event`, well-known IDs, event validation |
 | `types.go` | Type definitions and relation rules |
-| `lifecycle.go` | Lifecycles: declared states, transitions from a state, a set, any state or all but some, durable transitions, validation and the start check |
+| `lifecycle.go` | Lifecycles: a declared tree of states (nested states), transitions from a state, a set, any state or all but some, `previous`, durable transitions, validation and the start check (`CanStart` returns a `Move`) |
 | `ports.go` | Driven ports: `EventStore`, `Verifier`, `RuleEngine` |
 | `state.go` | `State` and `Fold`: state valid at one time, as known at another, with each entity's position in each lifecycle |
 | `memstore.go` | An in-memory `EventStore` that appends a group of events atomically |

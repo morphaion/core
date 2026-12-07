@@ -7,22 +7,45 @@ import (
 	"time"
 )
 
-// Lifecycle is part of a type: a declared set of states and the
+// Lifecycle is part of a type: a declared tree of states and the
 // transitions allowed between them. The transitions form a graph, so a
 // lifecycle may branch and loop. A type may carry several independent
-// lifecycles; an entity is in exactly one state of each.
-// Spec: model 4.8, semantics 4 and 4.1.
+// lifecycles; an entity is in exactly one leaf of each, and so in every
+// ancestor of that leaf. Spec: model 4.8, semantics 4, 4.1 and 4.2.
 type Lifecycle struct {
-	Name        string   // "" for the type's unnamed lifecycle, else the field name
-	States      []string // every state; the first is the initial state
+	Name        string     // "" for the type's unnamed lifecycle, else the field name
+	States      []StateDef // the first is the initial state
 	Transitions []Transition
 }
+
+// StateDef declares a state and its sub-states. The first sub-state is the
+// one entered. Names are unique across the whole lifecycle.
+type StateDef struct {
+	Name string
+	Sub  []StateDef
+}
+
+// States declares states without sub-states: States("draft", "ready").
+func States(names ...string) []StateDef {
+	out := make([]StateDef, len(names))
+	for i, n := range names {
+		out[i] = StateDef{Name: n}
+	}
+	return out
+}
+
+// Nest declares a state with sub-states: Nest("in_progress", States("coding", "review")...).
+func Nest(name string, sub ...StateDef) StateDef { return StateDef{Name: name, Sub: sub} }
+
+// Previous as a transition's target returns to the leaf the entity was in
+// just before it last entered the transition's source.
+const Previous = "previous"
 
 // Transition is one allowed step into To. A chain such as a -> b -> c is
 // one Transition per arrow.
 type Transition struct {
 	From    Source
-	To      string
+	To      string        // a state, or Previous
 	On      []ID          // fired by whichever of these event types comes first
 	After   time.Duration // fired by time spent in the source state
 	Guards  []ID          // requirements checked when it starts (axiom 7)
@@ -45,8 +68,9 @@ type Durable struct {
 }
 
 // Source says where a transition may start: named states, or every state
-// but the named ones. A wildcard or an exclusion never includes the
-// target, so a self-loop has to name its state.
+// but the named ones. A named state includes its sub-states. A wildcard or
+// an exclusion never includes the target or anything inside it, so a
+// self-loop has to name its state.
 type Source struct {
 	States []string
 	Except bool
@@ -61,39 +85,128 @@ func AnyState() Source { return Source{Except: true} }
 // Except is every state but the named ones: not a, not [a, b].
 func Except(states ...string) Source { return Source{States: states, Except: true} }
 
-// Includes reports whether a transition to target may start in state.
-func (s Source) Includes(state, target string) bool {
-	if s.Except {
-		return state != target && !slices.Contains(s.States, state)
+// match returns the outermost state of path (a leaf and its ancestors,
+// outermost first) from which a transition to target may start.
+func (s Source) match(path []string, target string) (string, bool) {
+	if !s.Except {
+		for _, st := range path {
+			if slices.Contains(s.States, st) {
+				return st, true
+			}
+		}
+		return "", false
 	}
-	return slices.Contains(s.States, state)
+	if slices.Contains(path, target) {
+		return "", false
+	}
+	for _, st := range path {
+		if slices.Contains(s.States, st) {
+			return "", false
+		}
+	}
+	return path[0], true
 }
 
-// Initial is the state a new entity starts in.
+// tree is the derived shape of a lifecycle's states.
+type tree struct {
+	parent map[string]string
+	first  map[string]string // a state's first sub-state
+	order  []string          // every state, depth first
+}
+
+func (l *Lifecycle) tree() tree {
+	t := tree{parent: map[string]string{}, first: map[string]string{}}
+	var walk func(parent string, defs []StateDef)
+	walk = func(parent string, defs []StateDef) {
+		for i, d := range defs {
+			t.order = append(t.order, d.Name)
+			if parent != "" {
+				t.parent[d.Name] = parent
+			}
+			if i == 0 && parent != "" {
+				t.first[parent] = d.Name
+			}
+			walk(d.Name, d.Sub)
+		}
+	}
+	walk("", l.States)
+	return t
+}
+
+// path returns the state and its ancestors, outermost first.
+func (t tree) path(state string) []string {
+	var p []string
+	for s := state; s != ""; s = t.parent[s] {
+		p = append(p, s)
+	}
+	slices.Reverse(p)
+	return p
+}
+
+// enter descends from a state to the leaf it enters.
+func (t tree) enter(state string) string {
+	for t.first[state] != "" {
+		state = t.first[state]
+	}
+	return state
+}
+
+// Initial is the leaf a new entity starts in.
 func (l *Lifecycle) Initial() string {
 	if l == nil || len(l.States) == 0 {
 		return ""
 	}
-	return l.States[0]
+	return l.tree().enter(l.States[0].Name)
 }
 
-// Allows returns the transition that leads from one state to another.
+// Enter returns the leaf a transition into the state lands in.
+func (l *Lifecycle) Enter(state string) string { return l.tree().enter(state) }
+
+// In reports whether an entity in the leaf is also in the state: the leaf
+// itself or one of its ancestors. It is the meaning of status = state.
+func (l *Lifecycle) In(leaf, state string) bool {
+	return slices.Contains(l.tree().path(leaf), state)
+}
+
+// Entered returns the states an entity enters from outside when it moves
+// from one leaf to another, outermost first. Each records its own event.
+func (l *Lifecycle) Entered(from, to string) []string {
+	t := l.tree()
+	left := t.path(from)
+	var out []string
+	for _, s := range t.path(to) {
+		if !slices.Contains(left, s) {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 0 { // a self-loop re-enters its own leaf
+		out = []string{to}
+	}
+	return out
+}
+
+// Allows returns the transition that leads from a leaf to a state.
 func (l *Lifecycle) Allows(from, to string) (Transition, bool) {
 	if l == nil {
 		return Transition{}, false
 	}
+	path := l.tree().path(from)
 	for _, t := range l.Transitions {
-		if t.To == to && t.From.Includes(from, to) {
-			return t, true
+		if t.To == to {
+			if _, ok := t.From.match(path, to); ok {
+				return t, true
+			}
 		}
 	}
 	return Transition{}, false
 }
 
-// Terminal reports whether no transition leaves the state.
-func (l *Lifecycle) Terminal(state string) bool {
+// Terminal reports whether no transition leaves the leaf or any of its
+// ancestors.
+func (l *Lifecycle) Terminal(leaf string) bool {
+	path := l.tree().path(leaf)
 	for _, t := range l.Transitions {
-		if t.From.Includes(state, t.To) {
+		if _, ok := t.From.match(path, t.To); ok {
 			return false
 		}
 	}
@@ -105,6 +218,7 @@ var (
 	ErrNoStates        = errors.New("lifecycle has no states")
 	ErrDuplicateState  = errors.New("state is declared twice")
 	ErrUndeclaredState = errors.New("state is not declared in the lifecycle")
+	ErrReservedState   = errors.New("a state may not be called previous")
 	ErrTriggeredActor  = errors.New("a transition fired by an event or by time takes no roles or guards")
 	ErrDurableWork     = errors.New("a durable transition needs an event or work to complete on")
 	ErrDurableLimit    = errors.New("a durable transition needs a time limit")
@@ -117,10 +231,14 @@ func (l *Lifecycle) Validate() error {
 		return ErrNoStates
 	}
 	var errs []error
-	declared := make(map[string]bool, len(l.States))
-	for _, s := range l.States {
+	order := l.tree().order
+	declared := make(map[string]bool, len(order))
+	for _, s := range order {
 		if declared[s] {
 			errs = append(errs, fmt.Errorf("%w: %s", ErrDuplicateState, s))
+		}
+		if s == Previous {
+			errs = append(errs, ErrReservedState)
 		}
 		declared[s] = true
 	}
@@ -130,7 +248,9 @@ func (l *Lifecycle) Validate() error {
 		}
 	}
 	for _, t := range l.Transitions {
-		known(t.To)
+		if t.To != Previous {
+			known(t.To)
+		}
 		for _, s := range t.From.States {
 			known(s)
 		}
@@ -155,36 +275,66 @@ func (l *Lifecycle) Validate() error {
 // Flight is a durable transition under way.
 type Flight struct {
 	From, To string
-	Started  ID        // the TransitionStarted event
+	Started  ID        // the Started event
 	Since    time.Time // its valid time
 }
 
 // Position is where an entity stands in one lifecycle. While a durable
-// transition is in flight, State is still its source state.
+// transition is in flight, State is still its source leaf.
 type Position struct {
-	State    string // "" until the first transition: the initial state
-	InFlight *Flight
+	State    string            // the leaf; "" until the first transition: the initial state
+	InFlight *Flight           // a durable transition under way, if any
+	Before   map[string]string // per state: the leaf the entity left when it last entered it
+}
+
+// Move is a transition resolved for one entity: the leaf it leaves, the
+// leaf it lands in and the states it enters from outside. It is what a
+// Transitioned or Started event records.
+type Move struct {
+	Transition
+	From, To string
+	Entered  []string
+}
+
+// Payload is the event payload that records the move in the named lifecycle.
+func (m Move) Payload(lifecycle string) map[string]any {
+	return map[string]any{"lifecycle": lifecycle, "from": m.From, "to": m.To, "entered": m.Entered}
 }
 
 // Start errors.
 var (
 	ErrNotAllowed = errors.New("no transition leads there from the current state")
 	ErrInFlight   = errors.New("another transition of this lifecycle is in flight")
+	ErrNoPrevious = errors.New("the entity has not entered the source by a transition, so it has no previous state")
 )
 
-// CanStart returns the transition that would move an entity standing at p
-// to the state to. A lifecycle has at most one transition in flight.
-func (l *Lifecycle) CanStart(p Position, to string) (Transition, error) {
+// CanStart resolves the move of an entity standing at p to the state to,
+// which may be Previous. A lifecycle has at most one transition in flight.
+func (l *Lifecycle) CanStart(p Position, to string) (Move, error) {
 	if p.InFlight != nil {
-		return Transition{}, ErrInFlight
+		return Move{}, ErrInFlight
 	}
+	tr := l.tree()
 	from := p.State
 	if from == "" {
 		from = l.Initial()
 	}
-	t, ok := l.Allows(from, to)
-	if !ok {
-		return Transition{}, fmt.Errorf("%w: %s -> %s", ErrNotAllowed, from, to)
+	path := tr.path(from)
+	for _, t := range l.Transitions {
+		if t.To != to {
+			continue
+		}
+		src, ok := t.From.match(path, to)
+		if !ok {
+			continue
+		}
+		leaf := tr.enter(to)
+		if to == Previous {
+			if leaf, ok = p.Before[src]; !ok {
+				return Move{}, fmt.Errorf("%w: %s", ErrNoPrevious, src)
+			}
+		}
+		return Move{Transition: t, From: from, To: leaf, Entered: l.Entered(from, leaf)}, nil
 	}
-	return t, nil
+	return Move{}, fmt.Errorf("%w: %s -> %s", ErrNotAllowed, from, to)
 }
