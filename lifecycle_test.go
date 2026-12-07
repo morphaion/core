@@ -1,11 +1,9 @@
 package core
 
 import (
-	"context"
 	"errors"
 	"slices"
 	"testing"
-	"time"
 )
 
 // A ticket that branches, loops and can be marked spam from anywhere
@@ -126,28 +124,22 @@ func TestCanStart(t *testing.T) {
 // A durable payout: started on day 2, completed on day 4 but only
 // learned on day 6. While in flight the claim stays assessed.
 func TestDurableTransitionFold(t *testing.T) {
-	store := NewMemStore()
-	ctx := context.Background()
 	flow := map[string]any{"from": "assessed", "to": "paid"}
-	err := store.Append(ctx,
+	all := []Event{
 		ev("c1", Transitioned, day(1), day(1), "claim-1", map[string]any{"to": "assessed"}),
 		ev("c2", Started, day(2), day(2), "claim-1", flow),
 		ev("c3", Transitioned, day(4), day(6), "claim-1", map[string]any{"from": "assessed", "to": "paid"}),
-	)
-	if err != nil {
-		t.Fatal(err)
 	}
-	all, _ := store.Load(ctx, time.Time{}, time.Time{})
 
-	in := Fold(all, day(5), day(5)).Position("claim-1", "")
+	in := Fold(all, at(5, 5)).Position("claim-1", "")
 	if in.State != "assessed" || in.InFlight == nil || in.InFlight.To != "paid" || in.InFlight.Started != "c2" {
 		t.Errorf("valid on day 5, as known on day 5: got %+v, want assessed with paid in flight", in)
 	}
-	done := Fold(all, day(5), day(7)).Position("claim-1", "")
+	done := Fold(all, at(5, 7)).Position("claim-1", "")
 	if done.State != "paid" || done.InFlight != nil {
 		t.Errorf("valid on day 5, as known on day 7: got %+v, want paid", done)
 	}
-	before := Fold(all, day(1), day(7)).Position("claim-1", "")
+	before := Fold(all, at(1, 7)).Position("claim-1", "")
 	if before.State != "assessed" || before.InFlight != nil {
 		t.Errorf("valid on day 1, as known on day 7: got %+v, want assessed, nothing in flight", before)
 	}
@@ -162,7 +154,7 @@ func TestAbortLandsInElseOrStays(t *testing.T) {
 		ev("b2", Started, day(2), day(2), "claim-2", map[string]any{"from": "assessed", "to": "paid"}),
 		ev("b3", Aborted, day(3), day(3), "claim-2", map[string]any{"from": "assessed", "to": "paid"}),
 	}
-	s := Fold(events, time.Time{}, time.Time{})
+	s := Fold(events, At{})
 	if p := s.Position("parcel-1", ""); p.State != "lost" || p.InFlight != nil {
 		t.Errorf("parcel: got %+v, want lost", p)
 	}
@@ -177,7 +169,7 @@ func TestNamedLifecyclesAreIndependent(t *testing.T) {
 		ev("m1", Transitioned, day(1), day(1), "ada", map[string]any{"lifecycle": "mood", "to": "🙂"}),
 		ev("m2", Transitioned, day(2), day(2), "ada", map[string]any{"lifecycle": "body", "to": "🤕"}),
 	}
-	s := Fold(events, time.Time{}, time.Time{})
+	s := Fold(events, At{})
 	if got := s.Position("ada", "mood").State; got != "🙂" {
 		t.Errorf("mood: got %q", got)
 	}
@@ -264,7 +256,7 @@ func TestPreviousReturnsToWhereItWas(t *testing.T) {
 			t.Fatalf("%s: %v", to, err)
 		}
 		events = append(events, ev(id, Transitioned, day(d), day(d), "chg-1", m.Payload("")))
-		pos = Fold(events, time.Time{}, time.Time{}).Position("chg-1", "")
+		pos = Fold(events, At{}).Position("chg-1", "")
 	}
 	step("p1", 1, "ready")
 	step("p2", 2, "in_progress")
@@ -283,10 +275,10 @@ func TestPreviousReturnsToWhereItWas(t *testing.T) {
 	// The return happened on day 6 but was recorded on day 8.
 	ret := ev("p5", Transitioned, day(6), day(8), "chg-1", m.Payload(""))
 	events = append(events, ret)
-	if got := Fold(events, day(7), day(7)).Position("chg-1", "").State; got != "on_hold" {
+	if got := Fold(events, at(7, 7)).Position("chg-1", "").State; got != "on_hold" {
 		t.Errorf("valid on day 7, as known on day 7: got %q, want on_hold", got)
 	}
-	if got := Fold(events, day(7), day(9)).Position("chg-1", "").State; got != "review" {
+	if got := Fold(events, at(7, 9)).Position("chg-1", "").State; got != "review" {
 		t.Errorf("valid on day 7, as known on day 9: got %q, want review", got)
 	}
 }
@@ -305,9 +297,9 @@ func TestBeforeIsNotShared(t *testing.T) {
 	events := []Event{
 		ev("s1", Transitioned, day(1), day(1), "x", map[string]any{"from": "a", "to": "b", "entered": []any{"b"}}),
 	}
-	early := Fold(events, time.Time{}, time.Time{}).Position("x", "")
+	early := Fold(events, At{}).Position("x", "")
 	events = append(events, ev("s2", Transitioned, day(2), day(2), "x", map[string]any{"from": "b", "to": "c", "entered": []string{"c"}}))
-	late := Fold(events, time.Time{}, time.Time{}).Position("x", "")
+	late := Fold(events, At{}).Position("x", "")
 	if early.Before["b"] != "a" || late.Before["c"] != "b" || len(early.Before) != 1 {
 		t.Errorf("early %v, late %v", early.Before, late.Before)
 	}

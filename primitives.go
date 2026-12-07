@@ -1,9 +1,11 @@
 // Package core holds Morphaion's three primitives (Entity, Relation, Event),
-// the type system built on them, and the ports the core talks through.
+// the type system built on them, the state fold, and the ports the core
+// talks through. Adapters live in their own packages under adapter/.
 package core
 
 import (
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -26,7 +28,7 @@ type Relation struct {
 	Target ID
 }
 
-// Event is the only immutable record in the system.
+// Event is the only immutable record in the system. Spec: model 3.
 type Event struct {
 	ID         ID
 	Type       ID
@@ -37,6 +39,7 @@ type Event struct {
 	RecordedAt time.Time      // when the system learned it
 	Causes     []ID           // events that led to this one (axiom 3)
 	Group      *ID            // atomic change set (axiom 4)
+	Epoch      int            // the kernel epoch it was recorded under, from 1
 }
 
 // Well-known IDs for the bootstrap seed.
@@ -61,14 +64,17 @@ const (
 
 // Validation errors.
 var (
-	ErrNoID     = errors.New("event has no ID")
-	ErrNoType   = errors.New("event has no type")
-	ErrNoActor  = errors.New("event has no actor")
-	ErrNoValid  = errors.New("event has no valid time")
-	ErrNoRecord = errors.New("event has no recorded time")
+	ErrNoID      = errors.New("event has no ID")
+	ErrNoType    = errors.New("event has no type")
+	ErrNoActor   = errors.New("event has no actor")
+	ErrNoValid   = errors.New("event has no valid time")
+	ErrNoRecord  = errors.New("event has no recorded time")
+	ErrNoEpoch   = errors.New("event has no kernel epoch")
+	ErrSelfCause = errors.New("event names itself as a cause")
 )
 
-// Validate checks the axioms every single event must satisfy.
+// Validate checks the axioms a single event must satisfy on its own.
+// Rules that need other events (causes, groups) are checked by Log.Record.
 func (e Event) Validate() error {
 	switch {
 	case e.ID == "":
@@ -81,6 +87,16 @@ func (e Event) Validate() error {
 		return ErrNoValid
 	case e.RecordedAt.IsZero():
 		return ErrNoRecord
+	case e.Epoch < 1:
+		return ErrNoEpoch
+	case slices.Contains(e.Causes, e.ID):
+		return ErrSelfCause
 	}
 	return nil
+}
+
+// str reads a string from the payload; a missing or other value is "".
+func (e Event) str(key string) string {
+	v, _ := e.Payload[key].(string)
+	return v
 }

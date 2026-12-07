@@ -1,18 +1,34 @@
 package core
 
 import (
-	"sort"
+	"maps"
+	"reflect"
+	"slices"
 	"time"
 )
 
 // State is a derived snapshot. It is never stored:
 //
-//	State(t) = fold(apply, State0, Events <= t)
+//	State(at) = fold(apply, State0, sort(Events seen at at))
 type State struct {
 	Entities  map[ID]Entity
 	Relations map[ID]Relation
 	Attrs     map[ID]map[string]any
 	Positions map[ID]map[string]Position // per entity, per lifecycle name
+	Types     map[ID]TypeDef             // the current version of each type
+	Conflicts []Conflict                 // same-valid-time conflicts (semantics 1.2)
+}
+
+// Conflict is two events, neither a cause of the other, that give the
+// same slot of an entity different values at the same valid time. The
+// fold still applies both in the total order, but the result is reported,
+// never trusted silently (semantics 1.2). It stays until an actor records
+// a resolving event.
+type Conflict struct {
+	Entity  ID
+	Slot    string // "attr:<name>" or "lifecycle:<name>"
+	ValidAt time.Time
+	Events  [2]ID // in event order
 }
 
 // NewState returns an empty state.
@@ -22,83 +38,96 @@ func NewState() *State {
 		Relations: map[ID]Relation{},
 		Attrs:     map[ID]map[string]any{},
 		Positions: map[ID]map[string]Position{},
+		Types:     map[ID]TypeDef{},
 	}
 }
 
-// Fold derives the state as it was valid at validAt, as known at asOf.
-// A zero time means "no limit".
-func Fold(events []Event, validAt, asOf time.Time) *State {
+// Fold derives the state at a point: the events it sees, in the total
+// order of semantics 1.1.
+func Fold(events []Event, at At) *State {
 	sel := make([]Event, 0, len(events))
 	for _, e := range events {
-		if !validAt.IsZero() && e.ValidAt.After(validAt) {
-			continue
+		if at.Sees(e) {
+			sel = append(sel, e)
 		}
-		if !asOf.IsZero() && e.RecordedAt.After(asOf) {
-			continue
-		}
-		sel = append(sel, e)
 	}
-	sort.SliceStable(sel, func(i, j int) bool {
-		if !sel[i].ValidAt.Equal(sel[j].ValidAt) {
-			return sel[i].ValidAt.Before(sel[j].ValidAt)
-		}
-		return sel[i].RecordedAt.Before(sel[j].RecordedAt)
-	})
+	Sort(sel)
 	s := NewState()
 	for _, e := range sel {
-		s.Apply(e)
+		s.apply(e)
 	}
+	s.Conflicts = conflicts(sel)
 	return s
 }
 
-// Apply folds one event into the state. Unknown event types change
+// apply folds one event into the state. Unknown event types change
 // nothing here; their meaning comes from type definitions and rules.
-func (s *State) Apply(e Event) {
-	str := func(k string) string { v, _ := e.Payload[k].(string); return v }
+func (s *State) apply(e Event) {
 	switch e.Type {
 	case EntityCreated:
 		for _, id := range e.Targets {
-			s.Entities[id] = Entity{ID: id, Type: ID(str("type"))}
+			s.Entities[id] = Entity{ID: id, Type: ID(e.str("type"))}
 		}
 	case AttributeSet:
 		for _, id := range e.Targets {
 			if s.Attrs[id] == nil {
 				s.Attrs[id] = map[string]any{}
 			}
-			s.Attrs[id][str("name")] = e.Payload["value"]
+			s.Attrs[id][e.str("name")] = e.Payload["value"]
 		}
 	case RelationCreated:
 		for _, id := range e.Targets {
 			s.Relations[id] = Relation{
-				ID: id, Type: ID(str("type")),
-				Source: ID(str("source")), Target: ID(str("target")),
+				ID: id, Type: ID(e.str("type")),
+				Source: ID(e.str("source")), Target: ID(e.str("target")),
 			}
 		}
 	case RelationEnded:
 		for _, id := range e.Targets {
 			delete(s.Relations, id)
 		}
-	case Transitioned:
-		for _, id := range e.Targets {
-			p := s.Position(id, str("lifecycle"))
-			s.setPosition(id, str("lifecycle"), arrive(p, str("from"), str("to"), names(e.Payload["entered"])))
+	case TypeDefined, TypeRevised:
+		if def, ok := e.Payload["def"].(TypeDef); ok {
+			s.Types[def.ID] = def
 		}
-	case Started:
-		for _, id := range e.Targets {
-			p := s.Position(id, str("lifecycle"))
-			p.InFlight = &Flight{From: str("from"), To: str("to"), Started: e.ID, Since: e.ValidAt}
-			s.setPosition(id, str("lifecycle"), p)
-		}
-	case Aborted:
-		for _, id := range e.Targets {
-			p := s.Position(id, str("lifecycle"))
-			p.InFlight = nil
-			if to := str("else"); to != "" {
-				p = arrive(p, str("from"), to, names(e.Payload["entered"]))
-			}
-			s.setPosition(id, str("lifecycle"), p)
-		}
+	case Transitioned, Started, Aborted:
+		s.applyLifecycle(e)
 	}
+}
+
+// applyLifecycle moves the targets of a lifecycle event.
+func (s *State) applyLifecycle(e Event) {
+	s.move(e, func(p Position) Position {
+		switch e.Type {
+		case Started:
+			p.InFlight = &Flight{From: e.str("from"), To: e.str("to"), Started: e.ID, Since: e.ValidAt}
+		case Aborted:
+			p.InFlight = nil
+			if to := e.str("else"); to != "" {
+				p = arrive(p, e.str("from"), to, names(e.Payload["entered"]))
+			}
+		default:
+			p = arrive(p, e.str("from"), e.str("to"), names(e.Payload["entered"]))
+		}
+		return p
+	})
+}
+
+// move changes the position of every target in the event's lifecycle.
+func (s *State) move(e Event, f func(Position) Position) {
+	lc := e.str("lifecycle")
+	for _, id := range e.Targets {
+		if s.Positions[id] == nil {
+			s.Positions[id] = map[string]Position{}
+		}
+		s.Positions[id][lc] = f(s.Positions[id][lc])
+	}
+}
+
+// Position is where an entity stands in the named lifecycle ("" for the
+// unnamed one). A zero Position means it is still in the initial state.
+func (s *State) Position(entity ID, lifecycle string) Position {
+	return s.Positions[entity][lifecycle]
 }
 
 // arrive moves a position to a leaf and remembers, for each state entered
@@ -106,9 +135,7 @@ func (s *State) Apply(e Event) {
 // copied, so positions taken from earlier folds never change.
 func arrive(p Position, from, to string, entered []string) Position {
 	before := make(map[string]string, len(p.Before)+len(entered))
-	for k, v := range p.Before {
-		before[k] = v
-	}
+	maps.Copy(before, p.Before)
 	if from != "" {
 		for _, s := range entered {
 			before[s] = from
@@ -135,15 +162,81 @@ func names(v any) []string {
 	return nil
 }
 
-// Position is where an entity stands in the named lifecycle ("" for the
-// unnamed one). A zero Position means it is still in the initial state.
-func (s *State) Position(entity ID, lifecycle string) Position {
-	return s.Positions[entity][lifecycle]
+// write is one value an event gives one slot of one entity.
+type write struct {
+	event ID
+	value any
 }
 
-func (s *State) setPosition(entity ID, lifecycle string, p Position) {
-	if s.Positions[entity] == nil {
-		s.Positions[entity] = map[string]Position{}
+// slotKey groups writes that compete: same entity, same slot, same
+// valid time.
+type slotKey struct {
+	entity ID
+	slot   string
+	valid  int64
+}
+
+// conflicts finds the same-valid-time conflicts among sorted events
+// (semantics 1.2): different values for one slot, neither event a cause
+// of the other. Attributes and lifecycle positions are slots.
+func conflicts(sorted []Event) []Conflict {
+	byID := make(map[ID]Event, len(sorted))
+	for _, e := range sorted {
+		byID[e.ID] = e
 	}
-	s.Positions[entity][lifecycle] = p
+	keys, writes := slotWrites(sorted)
+	var out []Conflict
+	for _, k := range keys {
+		ws := writes[k]
+		for i, a := range ws {
+			for _, b := range ws[i+1:] {
+				if competes(byID, a, b) {
+					out = append(out, Conflict{
+						Entity: k.entity, Slot: k.slot,
+						ValidAt: byID[a.event].ValidAt, Events: [2]ID{a.event, b.event},
+					})
+				}
+			}
+		}
+	}
+	return slices.Clip(out)
+}
+
+// slotWrites groups the writes of sorted events by entity, slot and valid
+// time, and returns the keys in the order they first appear.
+func slotWrites(sorted []Event) ([]slotKey, map[slotKey][]write) {
+	writes := map[slotKey][]write{}
+	var keys []slotKey
+	for _, e := range sorted {
+		slot, value, ok := slotOf(e)
+		if !ok {
+			continue
+		}
+		for _, id := range e.Targets {
+			k := slotKey{id, slot, e.ValidAt.UnixNano()}
+			if writes[k] == nil {
+				keys = append(keys, k)
+			}
+			writes[k] = append(writes[k], write{e.ID, value})
+		}
+	}
+	return keys, writes
+}
+
+// slotOf names the slot an event writes and the value it writes there.
+func slotOf(e Event) (slot string, value any, ok bool) {
+	switch e.Type {
+	case AttributeSet:
+		return "attr:" + e.str("name"), e.Payload["value"], true
+	case Transitioned:
+		return "lifecycle:" + e.str("lifecycle"), e.str("to"), true
+	}
+	return "", nil, false
+}
+
+// competes reports whether two writes to one slot disagree and neither
+// event is a cause of the other.
+func competes(byID map[ID]Event, a, b write) bool {
+	return !reflect.DeepEqual(a.value, b.value) &&
+		!causes(byID, a.event, b.event) && !causes(byID, b.event, a.event)
 }

@@ -2,16 +2,20 @@ package core
 
 import (
 	"context"
+	"iter"
 	"time"
 )
 
-// EventStore is the driven port for the immutable event log.
+// EventStore is the driven port for the immutable event log. It stays
+// plain: the core checks the axioms before it appends (Log.Record).
 type EventStore interface {
-	// Append stores events atomically: all of them or none (axiom 4).
+	// Append stores events atomically, all of them or none (axiom 4),
+	// and refuses an ID that is already stored (ErrDuplicate).
 	Append(ctx context.Context, events ...Event) error
-	// Load returns events that were valid at or before validAt and
-	// recorded at or before asOf. A zero time means "no limit".
-	Load(ctx context.Context, validAt, asOf time.Time) ([]Event, error)
+	// Scan yields the events seen at the point, in any order.
+	Scan(ctx context.Context, at At) iter.Seq2[Event, error]
+	// Lookup returns the stored events among ids; unknown ids are left out.
+	Lookup(ctx context.Context, ids ...ID) (map[ID]Event, error)
 }
 
 // Evidence is the result of verifying a requirement.

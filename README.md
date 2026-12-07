@@ -12,14 +12,25 @@ Early scaffold. It follows version 0.1 of the specification. Nothing here is sta
 
 ## What is here
 
+The root package `core` is the hexagon: the model and its ports, with no infrastructure. Adapters live under `adapter/`.
+
 | File | Contents |
 |---|---|
-| `primitives.go` | `Entity`, `Relation`, `Event`, well-known IDs, event validation |
-| `types.go` | Type definitions and relation rules |
+| `primitives.go` | `Entity`, `Relation`, `Event` (with its kernel epoch), well-known IDs, single-event validation |
+| `order.go` | `At`, the point a state is folded at (valid time, known time); `Sort`, the total event order (valid time, causal rank, recorded time, ID) |
+| `state.go` | `State` and `Fold`: entities, relations, attributes, lifecycle positions, the current type definitions, and same-valid-time conflicts |
+| `types.go` | Type definitions, attribute types, relation rules, validation |
 | `lifecycle.go` | Lifecycles: a declared tree of states (nested states), transitions from a state, a set, any state or all but some, `previous`, durable transitions, validation and the start check (`CanStart` returns a `Move`) |
+| `seed.go` | The bootstrap seed: the `Type` type, the `Actor` type and the system actor |
 | `ports.go` | Driven ports: `EventStore`, `Verifier`, `RuleEngine` |
-| `state.go` | `State` and `Fold`: state valid at one time, as known at another, with each entity's position in each lifecycle |
-| `memstore.go` | An in-memory `EventStore` that appends a group of events atomically |
+| `log.go` | `Log`, the use case over the store: `Record` checks the axioms that span events (causes, groups, unique IDs) and appends atomically; `State` folds at a point |
+| `adapter/memstore` | An in-memory `EventStore` |
+
+```go
+log := core.NewLog(memstore.New())
+err := log.Record(ctx, core.Seed(now)...)
+state, err := log.State(ctx, core.At{Valid: then, Known: now})
+```
 
 ## Getting started
 
@@ -27,7 +38,7 @@ Early scaffold. It follows version 0.1 of the specification. Nothing here is sta
 go test ./...
 ```
 
-Go 1.22 or later. Standard library only.
+Go 1.25 or later. Standard library only.
 
 ## Design
 
