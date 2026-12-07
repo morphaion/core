@@ -2,6 +2,7 @@ package parser
 
 import (
 	"github.com/morphaion/core/morph/ast"
+	"github.com/morphaion/core/morph/keyword"
 	"github.com/morphaion/core/morph/token"
 )
 
@@ -9,25 +10,25 @@ import (
 func (r *reader) definition() ast.Def {
 	internal := false
 	// LL(2): 'internal' before a definition marks it; otherwise it is a name.
-	if r.word("internal") && (r.peek().Kind == token.Reserved || r.peek().Kind == token.Name) {
+	if r.word(keyword.Internal) && (r.peek().Kind == token.Reserved || r.peek().Kind == token.Name) {
 		r.next()
 		internal = true
 	}
 	t := r.cur()
 	switch {
-	case isWord(t, "type"):
+	case isWord(t, keyword.Type):
 		return r.typeDef(internal)
-	case isWord(t, "extend"):
+	case isWord(t, keyword.Extend):
 		return r.extendDef(internal)
-	case isWord(t, "event"):
+	case isWord(t, keyword.Event):
 		return r.eventDef(internal)
-	case isWord(t, "relate"):
+	case isWord(t, keyword.Relate):
 		return r.relationDef(internal)
-	case isWord(t, "rule"):
+	case isWord(t, keyword.Rule):
 		return r.ruleDef(internal)
-	case isWord(t, "derive"):
+	case isWord(t, keyword.Derive):
 		return r.deriveDef(internal)
-	case isWord(t, "kind") && r.peek().Kind == token.Name:
+	case isWord(t, keyword.Kind) && r.peek().Kind == token.Name:
 		return r.kindDef(internal)
 	case t.Kind == token.Name && r.kinds.At(ast.PlaceModule, t.Text):
 		return r.instance()
@@ -85,7 +86,7 @@ func (r *reader) member() ast.Member {
 
 func (r *reader) startsField() bool {
 	n := r.peek()
-	return n.Kind == token.Colon || isWord(n, "as") || isWord(n, "renamed") || isWord(n, "merged") || isWord(n, "split")
+	return n.Kind == token.Colon || isWord(n, keyword.As) || isWord(n, keyword.Renamed) || isWord(n, keyword.Merged) || isWord(n, keyword.Split)
 }
 
 // field parses Field ::= DeclName ':' FieldType Extension*.
@@ -107,13 +108,13 @@ func (r *reader) fieldType() ast.FieldType {
 	switch {
 	case t.Kind == token.Name && r.kinds.At(ast.PlaceFieldType, t.Text):
 		return r.instance()
-	case isWord(t, "open"):
+	case isWord(t, keyword.Open):
 		r.next()
 		return &ast.Open{At: t.Pos}
-	case (isWord(t, "set") || isWord(t, "list")) && isWord(r.peek(), "of"):
+	case (isWord(t, keyword.Set) || isWord(t, keyword.List)) && isWord(r.peek(), keyword.Of):
 		r.next()
 		r.next()
-		return &ast.TypeRef{At: t.Pos, Collection: t.Text, Name: r.qname()}
+		return &ast.TypeRef{At: t.Pos, Collection: keyword.Word(t.Text), Name: r.qname()}
 	}
 	return &ast.TypeRef{At: t.Pos, Name: r.qname()}
 }
@@ -153,7 +154,7 @@ func (r *reader) relationDef(internal bool) *ast.RelationDef {
 // ruleDef parses 'rule' DeclName 'on' QName Extension* '{' RuleClause* '}'.
 func (r *reader) ruleDef(internal bool) *ast.RuleDef {
 	d := &ast.RuleDef{At: r.next().Pos, Internal: internal, Name: r.declName()}
-	r.expectWord("on")
+	r.expectWord(keyword.On)
 	d.On = r.qname()
 	d.Header = r.extensions(ast.PlaceRuleHeader)
 	r.expect(token.LBrace)
@@ -168,13 +169,13 @@ func (r *reader) ruleDef(internal bool) *ast.RuleDef {
 func (r *reader) ruleClause() ast.RuleClause {
 	t := r.cur()
 	switch {
-	case isWord(t, "when"):
+	case isWord(t, keyword.When):
 		r.next()
 		return &ast.When{At: t.Pos, Cond: r.expr()}
-	case isWord(t, "require"):
+	case isWord(t, keyword.Require):
 		r.next()
 		return &ast.Require{At: t.Pos, Cond: r.expr()}
-	case isWord(t, "because"):
+	case isWord(t, keyword.Because):
 		r.next()
 		return &ast.Because{At: t.Pos, Reason: r.str()}
 	case t.Kind == token.Name && r.kinds.At(ast.PlaceRule, t.Text):

@@ -2,13 +2,14 @@ package parser
 
 import (
 	"github.com/morphaion/core/morph/ast"
+	"github.com/morphaion/core/morph/keyword"
 	"github.com/morphaion/core/morph/token"
 )
 
 // kindDef parses 'kind' DeclName String? (':' ('rule' | QName))? ('in' Place (',' Place)*)? '{' KindItem* '}'.
 func (r *reader) kindDef(internal bool) *ast.KindDef {
 	d := &ast.KindDef{At: r.next().Pos, Internal: internal, Name: r.declName()}
-	if d.Name.Name.Name == "kind" || d.Name.Name.Name == "internal" {
+	if n := keyword.Word(d.Name.Name.Name); n == keyword.Kind || n == keyword.Internal {
 		r.report(d.Name.Name.At, "no kind may be named "+d.Name.Name.Name)
 	}
 	if r.is(token.String) {
@@ -17,7 +18,7 @@ func (r *reader) kindDef(internal bool) *ast.KindDef {
 	}
 	if r.accept(token.Colon) {
 		var b ast.QName
-		if t := r.cur(); isWord(t, "rule") {
+		if t := r.cur(); isWord(t, keyword.Rule) {
 			r.next()
 			b = ast.QName{Parts: []ast.Ident{{At: t.Pos, Name: t.Text}}}
 		} else {
@@ -25,7 +26,7 @@ func (r *reader) kindDef(internal bool) *ast.KindDef {
 		}
 		d.Base = &b
 	}
-	if r.acceptWord("in") {
+	if r.acceptWord(keyword.In) {
 		d.Places = append(d.Places, r.place())
 		for r.accept(token.Comma) {
 			d.Places = append(d.Places, r.place())
@@ -45,29 +46,29 @@ func (r *reader) place() ast.Place {
 	t := r.cur()
 	p := ast.Place{At: t.Pos}
 	switch {
-	case isWord(t, "module"):
+	case isWord(t, keyword.Module):
 		r.next()
 		p.Kind = ast.PlaceModule
-	case isWord(t, "type"):
+	case isWord(t, keyword.Type):
 		r.next()
 		p.Kind = ast.PlaceType
-		if r.acceptWord("header") {
+		if r.acceptWord(keyword.Header) {
 			p.Kind = ast.PlaceTypeHeader
 		}
-	case isWord(t, "event"):
+	case isWord(t, keyword.Event):
 		r.next()
-		r.expectWord("header")
+		r.expectWord(keyword.Header)
 		p.Kind = ast.PlaceEventHeader
-	case isWord(t, "rule"):
+	case isWord(t, keyword.Rule):
 		r.next()
 		p.Kind = ast.PlaceRule
-		if r.acceptWord("header") {
+		if r.acceptWord(keyword.Header) {
 			p.Kind = ast.PlaceRuleHeader
 		}
-	case isWord(t, "field"):
+	case isWord(t, keyword.Field):
 		r.next()
 		p.Kind = ast.PlaceField
-		if r.acceptWord("type") {
+		if r.acceptWord(keyword.Type) {
 			p.Kind = ast.PlaceFieldType
 		}
 	default:
@@ -78,9 +79,9 @@ func (r *reader) place() ast.Place {
 }
 
 // itemWords start a kind item, so they end the pattern before them.
-var itemWords = map[string]ast.KindItemKind{
-	"header": ast.ItemHeader, "once": ast.ItemOnce, "optional": ast.ItemOptional, "many": ast.ItemMany,
-	"bare": ast.ItemBare, "native": ast.ItemNative, "means": ast.ItemMeans,
+var itemWords = map[keyword.Word]ast.KindItemKind{
+	keyword.Header: ast.ItemHeader, keyword.Once: ast.ItemOnce, keyword.Optional: ast.ItemOptional,
+	keyword.Many: ast.ItemMany, keyword.Bare: ast.ItemBare, keyword.Native: ast.ItemNative, keyword.Means: ast.ItemMeans,
 }
 
 func (r *reader) atItemStart() bool {
@@ -88,10 +89,10 @@ func (r *reader) atItemStart() bool {
 	if t.Kind != token.Name {
 		return false
 	}
-	if t.Text == "body" {
-		return isWord(r.peek(), "inline")
+	if keyword.Word(t.Text) == keyword.Body {
+		return isWord(r.peek(), keyword.Inline)
 	}
-	_, ok := itemWords[t.Text]
+	_, ok := itemWords[keyword.Word(t.Text)]
 	return ok
 }
 
@@ -103,12 +104,12 @@ func (r *reader) kindItem() ast.KindItem {
 		r.fail("expected header, once, optional, many, body inline, bare, native or means, found %s", t)
 	}
 	r.next()
-	if t.Text == "body" {
+	if keyword.Word(t.Text) == keyword.Body {
 		r.next()
 		it.Kind = ast.ItemBodyInline
 		return it
 	}
-	it.Kind = itemWords[t.Text]
+	it.Kind = itemWords[keyword.Word(t.Text)]
 	switch it.Kind {
 	case ast.ItemBare:
 	case ast.ItemNative:
@@ -179,7 +180,7 @@ func (r *reader) patternItem() ast.PatternItem {
 // slot parses Slot ::= ('list' 'of')? QName ('|' QName)*.
 func (r *reader) slot(label ast.Ident) *ast.Slot {
 	s := &ast.Slot{Label: label}
-	if r.word("list") && isWord(r.peek(), "of") {
+	if r.word(keyword.List) && isWord(r.peek(), keyword.Of) {
 		r.next()
 		r.next()
 		s.List = true

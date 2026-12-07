@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/morphaion/core/morph/ast"
+	"github.com/morphaion/core/morph/keyword"
 	"github.com/morphaion/core/morph/lexer"
 	"github.com/morphaion/core/morph/token"
 )
@@ -118,11 +119,11 @@ func (r *reader) is(k token.Kind) bool { return r.cur().Kind == k }
 
 // isWord reports whether a token is the contextual keyword or reserved
 // word w.
-func isWord(t token.Token, w string) bool {
-	return (t.Kind == token.Name || t.Kind == token.Reserved) && t.Text == w
+func isWord(t token.Token, w keyword.Word) bool {
+	return (t.Kind == token.Name || t.Kind == token.Reserved) && t.Text == string(w)
 }
 
-func (r *reader) word(w string) bool { return isWord(r.cur(), w) }
+func (r *reader) word(w keyword.Word) bool { return isWord(r.cur(), w) }
 
 func (r *reader) accept(k token.Kind) bool {
 	if r.is(k) {
@@ -132,7 +133,7 @@ func (r *reader) accept(k token.Kind) bool {
 	return false
 }
 
-func (r *reader) acceptWord(w string) bool {
+func (r *reader) acceptWord(w keyword.Word) bool {
 	if r.word(w) {
 		r.next()
 		return true
@@ -147,7 +148,7 @@ func (r *reader) expect(k token.Kind) token.Token {
 	return r.next()
 }
 
-func (r *reader) expectWord(w string) token.Token {
+func (r *reader) expectWord(w keyword.Word) token.Token {
 	if !r.word(w) {
 		r.fail("expected %q, found %s", w, r.cur())
 	}

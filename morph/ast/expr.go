@@ -1,6 +1,9 @@
 package ast
 
-import "github.com/morphaion/core/morph/token"
+import (
+	"github.com/morphaion/core/morph/keyword"
+	"github.com/morphaion/core/morph/token"
+)
 
 // Expr is an expression (A.8).
 type Expr interface {
@@ -10,7 +13,7 @@ type Expr interface {
 
 // Binary is X op Y for or, and, + - * /.
 type Binary struct {
-	Op   string // "or", "and", "+", "-", "*", "/"
+	Op   Op
 	X, Y Expr
 }
 
@@ -28,7 +31,7 @@ type Neg struct {
 
 // Compare is X op Y for = != < <= > >=.
 type Compare struct {
-	Op   string
+	Op   Op
 	X, Y Expr
 }
 
@@ -42,9 +45,9 @@ type In struct {
 // Temporal is X within d [in|on calendar] of Path, or X for d.
 type Temporal struct {
 	X        Expr
-	Op       string // "within" or "for"
-	Limit    Expr   // a duration literal, or a path to a Duration
-	Clock    string // "in" or "on", or ""
+	Op       Op           // OpWithin or OpFor
+	Limit    Expr         // a duration literal, or a path to a Duration
+	Clock    keyword.Word // keyword.In or keyword.On, or ""
 	Calendar *QName
 	Of       *Path
 }
@@ -75,7 +78,7 @@ type Distinct struct {
 // Aggregate is sum(x for v in path where … over last d).
 type Aggregate struct {
 	At    token.Pos
-	Fn    string
+	Fn    keyword.Word // sum, count, min, max or avg
 	Value Expr
 	Var   Ident
 	In    *Path

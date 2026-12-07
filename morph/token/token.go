@@ -93,17 +93,3 @@ func (t Token) String() string {
 	}
 	return fmt.Sprintf("%s %q", t.Kind, t.Text)
 }
-
-// reserved are the words of B.6: they start a kernel definition or have a
-// fixed meaning in every expression, so they are never names.
-var reserved = map[string]bool{
-	"module": true, "import": true,
-	"type": true, "extend": true, "event": true,
-	"relate": true, "rule": true, "derive": true,
-	"sum": true, "count": true, "min": true, "max": true, "avg": true,
-	"and": true, "or": true, "not": true,
-	"self": true, "none": true, "true": true, "false": true,
-}
-
-// IsReserved reports whether a word is reserved (B.6).
-func IsReserved(word string) bool { return reserved[word] }

@@ -3,7 +3,10 @@
 // for every instance of a kind (C.2).
 package ast
 
-import "github.com/morphaion/core/morph/token"
+import (
+	"github.com/morphaion/core/morph/keyword"
+	"github.com/morphaion/core/morph/token"
+)
 
 // Node is any node of the tree.
 type Node interface {
@@ -123,7 +126,7 @@ type FieldType interface {
 // TypeRef refers to a type, possibly as a set or list.
 type TypeRef struct {
 	At         token.Pos
-	Collection string // "", "set" or "list"
+	Collection keyword.Word // "", keyword.Set or keyword.List
 	Name       QName
 }
 

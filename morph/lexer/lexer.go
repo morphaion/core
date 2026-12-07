@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/morphaion/core/morph/keyword"
 	"github.com/morphaion/core/morph/token"
 )
 
@@ -210,7 +211,7 @@ func (s *scanner) word() (token.Kind, string) {
 			}
 			return token.RequestID, ""
 		}
-	case token.IsReserved(w):
+	case keyword.IsReserved(w):
 		return token.Reserved, ""
 	}
 	return token.Name, ""
