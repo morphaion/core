@@ -30,11 +30,26 @@ These are axioms from the spec. Never break them.
 - Go 1.25+, standard library only. Add a dependency only after it is recorded as a decision in the spec's roadmap.
 - Before finishing any change: `gofmt -l . && go vet ./... && go test ./...`
 - New behaviour needs a test. Bitemporal behaviour needs a test that checks both "valid at" and "as of".
-- Packages by role, each importing only the ones before it: `model` (primitives, types, lifecycles, seed), `state` (order and fold), `port` (driven ports), `eventlog` (use cases). Adapters (stores, verifiers, rule engines, MCP, code hosts, ERP) go in their own packages under `adapter/`, never into `model` or `state`.
+- Packages by role, each importing only the ones before it: `model` (primitives, types, lifecycles, seed), `state` (order and fold), `port` (driven ports), then the use case packages (`eventlog` today). Adapters go in their own packages under `adapter/`, never into `model`, `state` or a use case. The shape is below.
 - Collaborators come in as interfaces through constructors, and constructors return the interface, with a compile-time check (`var _ port.EventStore = (*store)(nil)`). Pure computations (`Fold`, `Sort`, `Seed`) stay plain functions.
 - Code, comments and commit messages in English.
 - The core is Apache 2.0 (`LICENSE`, `NOTICE`; decided in the spec's roadmap, 2026-12-07). A new dependency must have a license compatible with it. Never change the license without Ismail's decision.
 
+## Hexagonal
+
+```
+driving adapters          use cases (driving ports)     driven ports          driven adapters
+adapter/cli, adapter/mcp → eventlog.Log, …            → port.EventStore, …   ← adapter/memstore, adapter/<tech>
+        └─────────── wired only in a composition root: cmd/<app>/main.go ───────────┘
+```
+
+- **Driven port:** an interface in `port`, named after its role, never a technology; as small as its role; only core types in its signatures; each method's comment states its contract and the axiom it carries; failures callers must tell apart are sentinel errors in `port`.
+- **Contract suite:** every driven port has one in `port/porttest` (`porttest.EventStore(t, newStore)`), with a self-test proving each check catches a broken implementation. Every adapter of the port runs it; an adapter is done when it passes the suite.
+- **Driven adapter:** `adapter/<technology>`; translation only: types mapped both ways, technology errors mapped to the port's sentinels with `%w`, configuration passed in as a struct. It imports `model`, `state`, `port` and its technology; never another adapter or a use case.
+- **Use case:** one application package per area after `port` (`eventlog`; later, for example, `request`, `knowledge`). An interface named for what the actor does, a constructor taking ports, every axiom checked before a port is called. Clocks, randomness and ID generation come in as ports or values.
+- **Driving adapter:** `adapter/<name>` (CLI, MCP, HTTP): parses input, calls a use case through its interface, renders the result. No model decisions. It imports use case packages and `model`; never a driven adapter: it gets the use cases ready-made from the composition root.
+- **Composition root:** `cmd/<app>/main.go` is the only place that names concrete adapters; it reads configuration, builds adapters, passes them to use cases, and closes what it opened.
+- **Tools:** `/port`, `/adapter` and `/use-case` add each part this way; `core-reviewer` checks a diff against it; `hexagon-auditor` checks the whole repository.
 ## Module
 
 `github.com/morphaion/core`. Keep this path; other code will import it.
