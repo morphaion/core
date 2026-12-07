@@ -23,8 +23,10 @@ The module is split by role. Each package imports only the ones above it in the 
 | `adapter/memstore` | An in-memory `EventStore` |
 | `morph/token`, `morph/keyword` | Tokens and positions; the kernel's reserved words, contextual keywords and words reserved for future use |
 | `morph/lexer` | Source to tokens (grammar part B): Unicode names and emoji, quantities, durations, versions, mentions, strings |
-| `morph/ast`, `morph/parser` | The syntax tree and a recursive-descent LL(2) parser for the kernel (part A) and kind declarations, with error recovery |
-| `morph/kinds` | Kind declarations compiled for matching (part C), and the LL(2) check over headers, clauses and nested kinds |
+| `morph/ast`, `morph/parser` | The syntax tree and a recursive-descent LL(2) parser for the kernel (part A), kind declarations and instances of kinds, with error recovery |
+| `morph/kinds` | Kind declarations compiled for matching (part C), the LL(2) check over headers, clauses and nested kinds, and the scope of a file's imports |
+| `morph/source`, `morph/load` | Where packages come from (a directory), and loading them by import with the layer rule and cycle check |
+| `cmd/morph` | The `morph` command: `morph parse` |
 | `morph/diag` | Errors at a source position |
 
 The Morph toolchain is described in [`morph/README.md`](morph/README.md).
@@ -38,10 +40,13 @@ s, err := log.State(ctx, state.At{Valid: then, Known: now})
 ## Getting started
 
 ```bash
-go test ./...
+go test ./...                                   # with ../spec checked out next to core (or MORPH_SPEC set)
+go run ./cmd/morph parse ../spec/examples/chess/game.morph
+go run ./cmd/morph parse -ast file.morph        # print the syntax tree
 ```
 
-Go 1.25 or later. Standard library only.
+Go 1.25 or later. Standard library only. CI (`.github/workflows/ci.yml`) checks out `morphaion/spec` next to `core` and
+runs gofmt, vet, staticcheck, the tests (a missing spec fails them) and `morph parse` over the standard packages.
 
 ## Design
 

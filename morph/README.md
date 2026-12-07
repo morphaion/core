@@ -102,9 +102,9 @@ Running the spec through a machine turned up, and the spec now fixes:
 | 1. Lexer | done |
 | 2. Kernel parser | done; all 11 standard packages parse |
 | 3. Kinds compiled and checked | done; all standard packages pass |
-| 4. Instances and imports | planned: `agent-workbench/plans/2026-12-07-morph-instances.md` |
-| 5. All spec examples parse | next |
-| 6. `morph parse` and CI | next |
+| 4. Instances and imports | done |
+| 5. All spec examples parse | done: 23 of 51 files parse; the rest are tracked in morphaion/spec#18 and #19 |
+| 6. `morph parse` and CI | done: `cmd/morph`, `.github/workflows/ci.yml` |
 
-Known gaps: source is expected in Unicode NFC (normalization needs tables the standard library lacks); names resolve
-over all compiled packages until imports scope them (milestone 4).
+Known gaps: source is expected in Unicode NFC (normalization needs tables the standard library lacks); a kind cannot
+yet be written by its qualified name (`time.clock`) when two imported packages declare the same short name.

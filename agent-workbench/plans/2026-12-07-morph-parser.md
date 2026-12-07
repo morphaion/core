@@ -82,7 +82,7 @@ Both are spec fixes (grammar A.1 and C.1), to be made before milestone 2 accepts
 | 3. Kinds | done; validation and the LL(2) check over all standard packages | b9d7fa3 |
 | 4. Instances and imports | done (morphaion/core#1); spec run: 23 of 51 files parse, see `notes/2026-12-07-spec-run-m4.md` | |
 | 5. The examples | done (morphaion/core#2): no parser bug; the 28 failing files are tracked in morphaion/spec#18 (14 findings) and #19 (7 gaps), and listed in `morph/load/testdata/spec-known-failures.txt` | |
-| 6. `morph parse` and CI | | |
+| 6. `morph parse` and CI | done (morphaion/core#3): `cmd/morph`, CI with gofmt, vet, staticcheck, tests over a checked-out spec, and the parse of the standard packages | |
 
 The layer 3 packages were written in the spec alongside milestone 3 (spec cd42d31); writing them was itself a
 finding about part C, as this plan expected.
