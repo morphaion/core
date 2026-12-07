@@ -35,4 +35,4 @@ The core follows a ports-and-adapters design. It knows only the primitives, the 
 
 ## License
 
-Not chosen yet.
+[Apache 2.0](LICENSE). The specification it implements, [morphaion/spec](https://github.com/morphaion/spec), is licensed per part (text CC BY 4.0, grammar and packages Apache 2.0, examples CC0). Outside contributions will need a contributor license agreement; its text is in preparation.

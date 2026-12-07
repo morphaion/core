@@ -32,7 +32,7 @@ These are axioms from the spec. Never break them.
 - New behaviour needs a test. Bitemporal behaviour needs a test that checks both "valid at" and "as of".
 - The core holds primitives, types, rules and ports. Adapters (stores, verifiers, rule engines, MCP, code hosts, ERP) go in their own packages, never into the core types.
 - Code, comments and commit messages in English.
-- Do not add a license file; the license is an open decision.
+- The core is Apache 2.0 (`LICENSE`, `NOTICE`; decided in the spec's roadmap, 2026-12-07). A new dependency must have a license compatible with it. Never change the license without Ismail's decision.
 
 ## Module
 
