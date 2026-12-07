@@ -5,6 +5,8 @@ set -euo pipefail
 
 file=$(jq -r '.tool_input.file_path // empty')
 [[ "$file" == *.go && -f "$file" ]] || exit 0
+# Only files of this repository: a sibling repository has its own module and checks.
+[[ "$file" == "$CLAUDE_PROJECT_DIR"/* ]] || exit 0
 
 gofmt -w "$file"
 
