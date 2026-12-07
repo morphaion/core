@@ -11,13 +11,16 @@ parts: B (lexical), A (the kernel), C (kinds) and D (the standard packages, whic
 ```mermaid
 flowchart LR
   src[".morph source"] --> lexer --> parser --> ast["syntax tree"]
-  pkgs["spec/packages/*.morph"] --> parser
-  parser -- "kind declarations" --> kinds["kinds.Compile"]
-  kinds -- "compiled kinds (Kinds port)" --> parser
+  parser -- "imports (Resolver port)" --> load
+  pkgs["spec/packages/*.morph (source port)"] --> load
+  load -- "packages, parsed with their own imports" --> kinds["kinds.Compile"]
+  kinds -- "scope: the kinds of the imports" --> parser
 ```
 
-A package is written in the kernel plus `kind` declarations, so it parses with no kinds known. Its kinds are compiled
-and checked, and then drive the parsing of files that import the package.
+A package is written in the kernel plus `kind` declarations. Once a file's imports are read, the parser asks its
+`Resolver` for the kinds they bring; the loader parses each imported package with the scope of its own imports, so a
+package may use the kinds of a lower one, compiles the kinds, and returns the file's scope. Instances of those kinds are
+then matched against their compiled patterns.
 
 ## Packages
 
@@ -27,8 +30,10 @@ and checked, and then drive the parsing of files that import the package.
 | `keyword` | The kernel's words as constants: 21 reserved words (B.6), the kernel's contextual keywords, and 14 words reserved for future use. `IsReserved`, `IsFuture`, `IsAggregate` |
 | `lexer` | Source to tokens. Names follow Unicode identifiers (XID) and may be emoji; numbers, percentages, money (`100 EUR`), durations (`30m`, `2h30m`, `1y6mo`), versions, mentions (`@john_doe`), request IDs, strings with escapes, comments. A word is a word: whether it is a keyword is the parser's decision |
 | `ast` | Typed nodes for the kernel (`File`, `Module`, `TypeDef`, `EventDef`, `RelationDef`, `RuleDef`, `DeriveDef`, expressions with `ast.Op`), kind declarations (`KindDef`, patterns), and one generic `Instance` for every instance of a kind. `Dump` prints a tree for golden tests |
-| `parser` | Recursive descent with two tokens of lookahead (LL(2)), hand-written. On an error it skips to the next definition, so one run reports every error of a file. Kinds come in through the `Kinds` port |
-| `kinds` | `Compile` turns kind declarations into compiled kinds and checks them (below) |
+| `parser` | Recursive descent with two tokens of lookahead (LL(2)), hand-written. On an error it skips to the next definition, so one run reports every error of a file. The kinds a file may use come in through the `Resolver` port; instances are matched by one generic matcher driven by the compiled patterns (`instance.go`) |
+| `kinds` | `Compile` turns kind declarations into compiled kinds and checks them (below); every header, clause, group and kind carries its FIRST2 set (`First`) for the matcher. `Scope`: the kinds of a file's imports |
+| `source` | Port `PackageSource`: read a package by module name, list all. `source/dir` reads `<module>.morph` from a directory (`../spec/packages`) |
+| `load` | The parser's `Resolver`: loads packages by import, once each, checks the layer rule and import cycles, compiles the kinds of the imports' closure, and names the package that declares a kind used without its import |
 | `diag` | `Error` at a position and `List`, shared by the parser and the compiler |
 
 ## Design choices
@@ -48,8 +53,15 @@ and checked, and then drive the parsing of files that import the package.
   no kind is named `kind` or `internal`; bases (`: rule`, `: other_kind`) do not form a cycle.
 - **Standard library only**, as the core requires. The emoji table is generated from Unicode's `emoji-data.txt` with
   `go generate` and checked in.
-- **Constructor injection.** `parser.New(kinds Kinds) Parser` and `lexer.New(file, src) Scanner` return interfaces;
-  `kinds.Compile` returns a `Set` interface.
+- **Instances in one pass.** The parser matches an instance by its kind's patterns: the header whose first two tokens
+  are the input's, then clauses and nested instances chosen the same way. An expression slot stops before a clause
+  keyword it would otherwise swallow (`requires x within 2d`): the matcher passes the parser the first sets of what may
+  follow. `once` and `optional` counts are checked here; meaning is `morph check`'s.
+- **Imports.** A file may use exactly the kinds of the packages it imports. A kind used without its import is reported
+  with the package that declares it (`'clock' is not imported. It is declared by morph.time (layer 3).`). An import
+  outside `morph.` that is not a package is a user module: it brings no kinds, and its names are resolved later.
+- **Constructor injection.** `parser.New(resolver Resolver) Parser`, `load.New(source.PackageSource) Loader`,
+  `dir.New(root)` and `lexer.New(file, src) Scanner` return interfaces; `kinds.Compile` returns a `Set` interface.
 
 ## Tests
 
@@ -60,6 +72,12 @@ and checked, and then drive the parsing of files that import the package.
   error and recovery tests, all standard packages parse, fuzz test.
 - Kinds: all standard packages compile and pass the LL(2) check; error cases for each rule, including the ambiguity
   the first draft of `morph.process` had.
+- Load: golden trees of instances written against the standard packages, one file per layer
+  (`load/testdata/*.morph`, refreshed with `go test ./morph/load -update`); errors (not imported, unknown clause,
+  missing `once`, repeated `optional`, no header, a kind in the wrong place, layer violation, import cycle); every
+  standard package loads through its imports; a fuzz test with the packages in scope. `TestSpecRun` parses every
+  Morph file of the spec and logs one line per file (`go test ./morph/load -run TestSpecRun -v`); it asserts nothing
+  until milestone 5.
 
 ## What the toolchain has found in the spec
 

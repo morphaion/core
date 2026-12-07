@@ -9,7 +9,7 @@ import (
 // expr parses Expr ::= AndExpr ('or' AndExpr)*.
 func (r *reader) expr() ast.Expr {
 	x := r.andExpr()
-	for r.word(keyword.Or) {
+	for r.word(keyword.Or) && !r.stopped() {
 		r.next()
 		x = &ast.Binary{Op: ast.OpOr, X: x, Y: r.andExpr()}
 	}
@@ -18,7 +18,7 @@ func (r *reader) expr() ast.Expr {
 
 func (r *reader) andExpr() ast.Expr {
 	x := r.notExpr()
-	for r.word(keyword.And) {
+	for r.word(keyword.And) && !r.stopped() {
 		r.next()
 		x = &ast.Binary{Op: ast.OpAnd, X: x, Y: r.notExpr()}
 	}
@@ -48,10 +48,10 @@ func (r *reader) comparison() ast.Expr {
 	case compareOps[r.cur().Kind] != 0:
 		op := compareOps[r.next().Kind]
 		x = &ast.Compare{Op: op, X: x, Y: r.sum()}
-	case r.word(keyword.In):
+	case r.word(keyword.In) && !r.stopped():
 		r.next()
 		x = &ast.In{X: x, Set: r.path()}
-	case r.word(keyword.Not) && isWord(r.peek(), keyword.In):
+	case r.word(keyword.Not) && isWord(r.peek(), keyword.In) && !r.stopped():
 		r.next()
 		r.next()
 		x = &ast.In{X: x, Not: true, Set: r.path()}
@@ -64,7 +64,7 @@ func (r *reader) comparison() ast.Expr {
 // followed by a name it is an aggregate's generator.
 func (r *reader) temporal(x ast.Expr) ast.Expr {
 	switch {
-	case r.word(keyword.Within) && (r.peek().Kind == token.Duration || r.peek().Kind == token.Name):
+	case r.word(keyword.Within) && (r.peek().Kind == token.Duration || r.peek().Kind == token.Name) && !r.stopped():
 		r.next()
 		t := &ast.Temporal{X: x, Op: ast.OpWithin}
 		if r.is(token.Duration) {
@@ -80,7 +80,7 @@ func (r *reader) temporal(x ast.Expr) ast.Expr {
 		r.expectWord(keyword.Of)
 		t.Of = r.path()
 		return t
-	case r.word(keyword.For) && r.peek().Kind == token.Duration:
+	case r.word(keyword.For) && r.peek().Kind == token.Duration && !r.stopped():
 		r.next()
 		return &ast.Temporal{X: x, Op: ast.OpFor, Limit: &ast.Literal{Tok: r.next()}}
 	}
@@ -134,7 +134,8 @@ func (r *reader) primary() ast.Expr {
 		return p
 	case t.Kind == token.LParen:
 		r.next()
-		x := r.expr()
+		var x ast.Expr
+		r.nested(func() { x = r.expr() })
 		r.expect(token.RParen)
 		return &ast.Paren{At: t.Pos, X: x}
 	}
@@ -170,12 +171,14 @@ func (r *reader) path() *ast.Path {
 func (r *reader) call(fn *ast.Path) *ast.Call {
 	c := &ast.Call{Fn: fn}
 	r.expect(token.LParen)
-	if !r.is(token.RParen) {
-		c.Args = append(c.Args, r.arg())
-		for r.accept(token.Comma) {
+	r.nested(func() {
+		if !r.is(token.RParen) {
 			c.Args = append(c.Args, r.arg())
+			for r.accept(token.Comma) {
+				c.Args = append(c.Args, r.arg())
+			}
 		}
-	}
+	})
 	r.expect(token.RParen)
 	return c
 }
@@ -194,6 +197,9 @@ func (r *reader) aggregate() *ast.Aggregate {
 	t := r.next()
 	a := &ast.Aggregate{At: t.Pos, Fn: keyword.Word(t.Text)}
 	r.expect(token.LParen)
+	saved := r.stops
+	r.stops = nil
+	defer func() { r.stops = saved }()
 	a.Value = r.expr()
 	r.expectWord(keyword.For)
 	a.Var = r.ident()

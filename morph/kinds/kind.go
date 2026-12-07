@@ -20,11 +20,13 @@ type Kind struct {
 	Inline   bool    // 'body inline': clauses follow the header directly
 	Places   []Place // empty for a bare kind
 	Base     string  // "rule", or the full name of the kind whose clauses it takes
+	Rule     bool    // takes the kernel rule's clauses, directly or through its base
 	Headers  []Pattern
 	Clauses  []Clause // its own, then those of its base
 	Native   string   // the engine capability, or ""
 	Version  string   // its version
 	Means    []ast.Def
+	First    First // what an instance starts with: its name, then a header
 }
 
 // FullName is the kind's name qualified by its package.
@@ -57,6 +59,7 @@ type Clause struct {
 type Pattern struct {
 	At    token.Pos
 	Items []Item
+	First First // what the pattern starts with
 }
 
 // Item is one item of a pattern.
@@ -123,6 +126,7 @@ const (
 type Group struct {
 	Items  []Item
 	Repeat Repeat
+	First  First // what one round of the group starts with
 }
 
 func (Keyword) item() {}

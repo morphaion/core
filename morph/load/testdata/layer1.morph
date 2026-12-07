@@ -1,0 +1,24 @@
+# Instances of the layer 1 kinds: enum and lifecycle.
+module test.layer1
+
+import morph.enum
+import morph.lifecycle
+
+enum Severity { minor, major, critical }
+
+type Ticket {
+  lifecycle draft, in_progress { coding, review }, done, on_hold, cancelled
+  tier: enum { critical, standard }
+  transition draft -> in_progress on Started or Resumed where actor != none
+  transition [draft, in_progress] -> cancelled { by role(Owner) }
+  # 'within' is a clause here, not the expression's temporal operator.
+  transition in_progress -> done { by @john_doe requires review.passed within 2d }
+  transition not [done, cancelled] -> on_hold { by role(Lead) }
+  transition on_hold -> previous { by role(Lead) }
+  transition done -> cancelled after 30d
+  guard main where owner != none
+  migrate from v2 {
+    priority = 1
+    review -> coding
+  }
+}

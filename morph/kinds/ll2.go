@@ -291,7 +291,7 @@ func (c *compiler) checkLL2(all []*Kind) {
 			inside = append(inside, kernelRuleClauses(f)...)
 		}
 		for _, n := range all {
-			if placedIn(n, k) {
+			if placedIn(n, k) || k.Rule && placedAt(n, ast.PlaceRule) {
 				inside = append(inside, alternative{"kind " + n.FullName(), n.At, f.instance(n)})
 			}
 		}
@@ -320,6 +320,15 @@ func kernelRuleClauses(f *firsts) []alternative {
 		out = append(out, alternative{"the rule clause " + describe(cl.Pattern), token.Pos{}, f.pattern(cl.Pattern.Items)})
 	}
 	return out
+}
+
+func placedAt(n *Kind, place ast.PlaceKind) bool {
+	for _, p := range n.Places {
+		if p.At == place {
+			return true
+		}
+	}
+	return false
 }
 
 func placedIn(n, k *Kind) bool {

@@ -151,7 +151,7 @@ func (r *reader) patternItem() ast.PatternItem {
 	case t.Kind == token.Name && r.peek().Kind == token.Colon:
 		label := r.ident()
 		r.next()
-		return r.slot(label)
+		return r.slotDecl(label)
 	case t.Kind == token.Name || t.Kind == token.Reserved:
 		r.next()
 		return &ast.Keyword{Word: ast.Ident{At: t.Pos, Name: t.Text}}
@@ -177,8 +177,8 @@ func (r *reader) patternItem() ast.PatternItem {
 	return nil
 }
 
-// slot parses Slot ::= ('list' 'of')? QName ('|' QName)*.
-func (r *reader) slot(label ast.Ident) *ast.Slot {
+// slotDecl parses Slot ::= ('list' 'of')? QName ('|' QName)*.
+func (r *reader) slotDecl(label ast.Ident) *ast.Slot {
 	s := &ast.Slot{Label: label}
 	if r.word(keyword.List) && isWord(r.peek(), keyword.Of) {
 		r.next()

@@ -1,6 +1,8 @@
 package parser
 
 import (
+	"fmt"
+
 	"github.com/morphaion/core/morph/ast"
 	"github.com/morphaion/core/morph/keyword"
 	"github.com/morphaion/core/morph/token"
@@ -30,10 +32,10 @@ func (r *reader) definition() ast.Def {
 		return r.deriveDef(internal)
 	case isWord(t, keyword.Kind) && r.peek().Kind == token.Name:
 		return r.kindDef(internal)
-	case t.Kind == token.Name && r.kinds.At(ast.PlaceModule, t.Text):
-		return r.instance()
+	case t.Kind == token.Name && r.scope.At(ast.PlaceModule, t.Text) != nil:
+		return r.instance(r.scope.At(ast.PlaceModule, t.Text))
 	case t.Kind == token.Name:
-		r.fail("unknown definition %q: not a kernel definition, and no imported package declares a kind of that name", t.Text)
+		r.unknown(t, "as a definition", fmt.Sprintf("unknown definition %q: not a kernel definition, and no imported package declares a kind of that name", t.Text))
 	}
 	r.fail("expected a definition, found %s", t)
 	return nil
@@ -80,8 +82,11 @@ func (r *reader) member() ast.Member {
 	if t.Kind == token.Name && r.startsField() {
 		return r.field(ast.PlaceField)
 	}
-	if t.Kind == token.Name && r.kinds.At(ast.PlaceType, t.Text) {
-		return r.instance()
+	if k := r.kindAt(ast.PlaceType); k != nil {
+		return r.instance(k)
+	}
+	if t.Kind == token.Name {
+		r.unknown(t, "among a type's members", fmt.Sprintf("expected a field (name: Type) or a kind placed among the members, found %s", t))
 	}
 	r.fail("expected a field (name: Type) or a kind placed among the members, found %s", t)
 	return nil
@@ -99,8 +104,8 @@ func (r *reader) field(place ast.PlaceKind) *ast.Field {
 	f.Type = r.fieldType()
 	// An extension after the field is a kind placed on fields; a name
 	// followed by ':' is the next field.
-	for r.is(token.Name) && r.peek().Kind != token.Colon && r.kinds.At(place, r.cur().Text) {
-		f.Extension = append(f.Extension, r.instance())
+	for r.peek().Kind != token.Colon && r.kindAt(place) != nil {
+		f.Extension = append(f.Extension, r.instance(r.kindAt(place)))
 	}
 	return f
 }
@@ -109,8 +114,8 @@ func (r *reader) field(place ast.PlaceKind) *ast.Field {
 func (r *reader) fieldType() ast.FieldType {
 	t := r.cur()
 	switch {
-	case t.Kind == token.Name && r.kinds.At(ast.PlaceFieldType, t.Text):
-		return r.instance()
+	case r.kindAt(ast.PlaceFieldType) != nil:
+		return r.instance(r.kindAt(ast.PlaceFieldType))
 	case isWord(t, keyword.Open):
 		r.next()
 		return &ast.Open{At: t.Pos}
@@ -181,8 +186,10 @@ func (r *reader) ruleClause() ast.RuleClause {
 	case isWord(t, keyword.Because):
 		r.next()
 		return &ast.Because{At: t.Pos, Reason: r.str()}
-	case t.Kind == token.Name && r.kinds.At(ast.PlaceRule, t.Text):
-		return r.instance()
+	case r.kindAt(ast.PlaceRule) != nil:
+		return r.instance(r.kindAt(ast.PlaceRule))
+	case t.Kind == token.Name:
+		r.unknown(t, "among a rule's clauses", fmt.Sprintf("expected when, require, because or a kind placed among a rule's clauses, found %s", t))
 	}
 	r.fail("expected when, require, because or a kind placed among a rule's clauses, found %s", t)
 	return nil
@@ -216,16 +223,8 @@ func (r *reader) param() ast.Param {
 // may stand there.
 func (r *reader) extensions(place ast.PlaceKind) []*ast.Instance {
 	var out []*ast.Instance
-	for r.is(token.Name) && r.kinds.At(place, r.cur().Text) {
-		out = append(out, r.instance())
+	for k := r.kindAt(place); k != nil; k = r.kindAt(place) {
+		out = append(out, r.instance(k))
 	}
 	return out
-}
-
-// instance parses an instance of a kind. The kernel parser knows where
-// instances stand but not how they are written: that is the kind's
-// pattern, matched in a later stage.
-func (r *reader) instance() *ast.Instance {
-	r.fail("instances of kinds are not parsed yet: %s", r.cur())
-	return nil
 }

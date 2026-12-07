@@ -1,0 +1,364 @@
+File
+  Module: Module
+    Name: test.layer3
+  Imports: [
+    Import
+      Path: morph.lifecycle
+    Import
+      Path: morph.process
+    Import
+      Path: morph.time
+  ]
+  Defs: [
+    Instance
+      Kind: calendar
+      Full: morph.time.calendar
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: name
+          Values: [
+            DeclName
+              Name: "BusinessDays"
+          ]
+      ]
+      Clauses: [
+        ClauseValue
+          Clause: 'zone'
+          Slots: [
+            SlotValue
+              Label: tz
+              Values: [
+                Literal
+                  Tok: string "\"Europe/Istanbul\""
+              ]
+          ]
+        ClauseValue
+          Clause: 'working'
+          Slots: [
+            SlotValue
+              Label: hours
+              Values: [
+                Literal
+                  Tok: string "\"Mon-Fri 09:00-18:00\""
+              ]
+          ]
+        ClauseValue
+          Clause: 'holidays'
+          Slots: [
+            SlotValue
+              Label: region
+              Values: [
+                Literal
+                  Tok: string "\"TR\""
+              ]
+          ]
+      ]
+    Instance
+      Kind: schedule
+      Full: morph.time.schedule
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: name
+          Values: [
+            DeclName
+              Name: "PrimaryOnCall"
+          ]
+        SlotValue
+          Label: holder
+          Values: [
+            Role
+              Name: "OnCall"
+          ]
+        SlotValue
+          Label: people
+          Values: [
+            Mention
+              Name: john_doe
+            Mention
+              Name: jane_doe
+          ]
+        SlotValue
+          Label: period
+          Values: [
+            Literal
+              Tok: duration "1w"
+          ]
+        SlotValue
+          Label: start
+          Values: [
+            Literal
+              Tok: string "\"2026-12-07 09:00\""
+          ]
+      ]
+    Instance
+      Kind: clock
+      Full: morph.time.clock
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: name
+          Values: [
+            DeclName
+              Name: "Handling"
+          ]
+        SlotValue
+          Label: subject
+          Values: [
+            Incident
+          ]
+      ]
+      Clauses: [
+        ClauseValue
+          Clause: 'initially'
+          Slots: [
+            SlotValue
+              Label: start
+              Values: [
+                "stopped"
+              ]
+          ]
+        ClauseValue
+          Clause: 'runs on'
+          Slots: [
+            SlotValue
+              Label: events
+              Values: [
+                Opened
+              ]
+          ]
+        ClauseValue
+          Clause: 'stops on'
+          Slots: [
+            SlotValue
+              Label: events
+              Values: [
+                Resolved
+                Cancelled
+              ]
+          ]
+      ]
+    Instance
+      Kind: process
+      Full: morph.process.process
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: name
+          Values: [
+            DeclName
+              Name: "Release"
+          ]
+        SlotValue
+          Label: version
+          Values: [
+            Literal
+              Tok: version "v1"
+          ]
+        SlotValue
+          Label: subject
+          Values: [
+            Change
+          ]
+      ]
+      Nested: [
+        Instance
+          Kind: step
+          Full: morph.process.step
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: name
+              Values: [
+                DeclName
+                  Name: "build"
+              ]
+          ]
+          Clauses: [
+            ClauseValue
+              Clause: 'by'
+              Slots: [
+                SlotValue
+                  Label: actors
+                  Values: [
+                    Agent
+                      Name: "CI"
+                  ]
+              ]
+            ClauseValue
+              Clause: 'records'
+              Slots: [
+                SlotValue
+                  Label: events
+                  Values: [
+                    BuildSucceeded
+                  ]
+              ]
+          ]
+        Instance
+          Kind: step
+          Full: morph.process.step
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: name
+              Values: [
+                DeclName
+                  Name: "approve"
+              ]
+          ]
+          Clauses: [
+            ClauseValue
+              Clause: 'by'
+              Slots: [
+                SlotValue
+                  Label: actors
+                  Values: [
+                    Role
+                      Name: "ReleaseManager"
+                  ]
+              ]
+            ClauseValue
+              Clause: 'requires'
+              Slots: [
+                SlotValue
+                  Label: conditions
+                  Values: [
+                    Path
+                      Parts: [
+                        "build"
+                        "done"
+                      ]
+                  ]
+              ]
+            ClauseValue
+              Clause: 'moves'
+              Slots: [
+                SlotValue
+                  Label: from
+                  Values: [
+                    "planned"
+                  ]
+                SlotValue
+                  Label: to
+                  Values: [
+                    "approved"
+                  ]
+              ]
+          ]
+        Instance
+          Kind: first
+          Full: morph.process.first
+          Nested: [
+            Instance
+              Kind: wait
+              Full: morph.process.wait
+              Header: 1
+              Slots: [
+                SlotValue
+                  Label: awaited
+                  Values: [
+                    Failed
+                  ]
+                SlotValue
+                  Label: key
+                  Values: [
+                    Path
+                      Parts: [
+                        "change"
+                        "service"
+                      ]
+                  ]
+                SlotValue
+                  Label: branch
+                  Values: [
+                    Instance
+                      Kind: step
+                      Full: morph.process.step
+                      Header: 1
+                      Slots: [
+                        SlotValue
+                          Label: name
+                          Values: [
+                            DeclName
+                              Name: "rollback"
+                          ]
+                      ]
+                      Clauses: [
+                        ClauseValue
+                          Clause: 'by'
+                          Slots: [
+                            SlotValue
+                              Label: actors
+                              Values: [
+                                Agent
+                                  Name: "Deployer"
+                              ]
+                          ]
+                        ClauseValue
+                          Clause: 'records'
+                          Slots: [
+                            SlotValue
+                              Label: events
+                              Values: [
+                                RolledBack
+                              ]
+                          ]
+                      ]
+                    Instance
+                      Kind: end
+                      Full: morph.process.end
+                      Header: 1
+                      Slots: [
+                        SlotValue
+                          Label: state
+                          Values: [
+                            "rolled_back"
+                          ]
+                      ]
+                  ]
+              ]
+            Instance
+              Kind: after
+              Full: morph.process.after
+              Header: 1
+              Slots: [
+                SlotValue
+                  Label: delay
+                  Values: [
+                    Literal
+                      Tok: duration "30m"
+                  ]
+                SlotValue
+                  Label: branch
+                  Values: [
+                    Instance
+                      Kind: step
+                      Full: morph.process.step
+                      Header: 1
+                      Slots: [
+                        SlotValue
+                          Label: name
+                          Values: [
+                            DeclName
+                              Name: "widen"
+                          ]
+                      ]
+                      Clauses: [
+                        ClauseValue
+                          Clause: 'by'
+                          Slots: [
+                            SlotValue
+                              Label: actors
+                              Values: [
+                                Agent
+                                  Name: "Deployer"
+                              ]
+                          ]
+                      ]
+                  ]
+              ]
+          ]
+      ]
+  ]

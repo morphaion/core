@@ -1,6 +1,6 @@
 # Plan: parser milestone 4, instances of kinds and imports
 
-Status: accepted (2026-12-07), decisions as recommended. Follows `2026-12-07-morph-parser.md`, milestones 1 to 3 done.
+Status: done (2026-12-07), morphaion/core#1. Follows `2026-12-07-morph-parser.md`, milestones 1 to 3 done. Spec run: `notes/2026-12-07-spec-run-m4.md`.
 
 ## Goal
 
@@ -129,3 +129,17 @@ states), `morph check`, the `morph parse` command and CI (milestone 6).
    them; `morph check` stays for meaning.
 3. **A generic `Instance` node** (as the parser plan decided), no typed nodes per standard kind. Typed views, if
    needed, come later as functions over `Instance`.
+
+## As built (differences from the plan)
+
+- `Resolver.Scope(imports)` takes no context: loading reads local files.
+- `kinds.Scope` has `At`, `Inside(container) []*Kind` (every kind placed in the container, rather than one by name),
+  `Placed(place)`, `Imported(module)` and `Declaring(name)`.
+- A kind that takes the rule's clauses also takes the kinds placed among a rule's clauses; the LL(2) check covers it.
+- An import outside `morph.` that is not a package is a user module: no kinds, no error.
+- Not done: a kind written by its qualified name (`time.clock`) when two imported packages declare the same short
+  name. No standard package or example needs it yet; it is left for when one does.
+- After the core-reviewer pass: an expression slot stops before what follows it beyond its group; inside braces only
+  the enclosing kind's clauses stop it; a package with errors still brings the kinds that compiled; compile errors
+  reach every importer; the "not imported" hint prefers an imported package; `kinds.Declarer` is an interface.
+- Goldens cover the kinds the three layer files use, not every kind of every package; the spec run covers more.

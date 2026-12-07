@@ -1,0 +1,556 @@
+File
+  Module: Module
+    Name: test.layer1
+  Imports: [
+    Import
+      Path: morph.enum
+    Import
+      Path: morph.lifecycle
+  ]
+  Defs: [
+    Instance
+      Kind: enum
+      Full: morph.enum.enum
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: name
+          Values: [
+            DeclName
+              Name: "Severity"
+          ]
+        SlotValue
+          Label: values
+          Values: [
+            DeclName
+              Name: "minor"
+            DeclName
+              Name: "major"
+            DeclName
+              Name: "critical"
+          ]
+      ]
+    TypeDef
+      Name: DeclName
+        Name: "Ticket"
+      Members: [
+        Instance
+          Kind: lifecycle
+          Full: morph.lifecycle.lifecycle
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: states
+              Values: [
+                Instance
+                  Full: morph.lifecycle.lifecycle_state
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: name
+                      Values: [
+                        DeclName
+                          Name: "draft"
+                      ]
+                  ]
+                Instance
+                  Full: morph.lifecycle.lifecycle_state
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: name
+                      Values: [
+                        DeclName
+                          Name: "in_progress"
+                      ]
+                    SlotValue
+                      Label: children
+                      Values: [
+                        Instance
+                          Full: morph.lifecycle.lifecycle_state
+                          Header: 1
+                          Slots: [
+                            SlotValue
+                              Label: name
+                              Values: [
+                                DeclName
+                                  Name: "coding"
+                              ]
+                          ]
+                        Instance
+                          Full: morph.lifecycle.lifecycle_state
+                          Header: 1
+                          Slots: [
+                            SlotValue
+                              Label: name
+                              Values: [
+                                DeclName
+                                  Name: "review"
+                              ]
+                          ]
+                      ]
+                  ]
+                Instance
+                  Full: morph.lifecycle.lifecycle_state
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: name
+                      Values: [
+                        DeclName
+                          Name: "done"
+                      ]
+                  ]
+                Instance
+                  Full: morph.lifecycle.lifecycle_state
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: name
+                      Values: [
+                        DeclName
+                          Name: "on_hold"
+                      ]
+                  ]
+                Instance
+                  Full: morph.lifecycle.lifecycle_state
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: name
+                      Values: [
+                        DeclName
+                          Name: "cancelled"
+                      ]
+                  ]
+              ]
+          ]
+        Field
+          Name: DeclName
+            Name: "tier"
+          Type: Instance
+            Kind: enum
+            Full: morph.enum.enum
+            Header: 1
+            Slots: [
+              SlotValue
+                Label: values
+                Values: [
+                  DeclName
+                    Name: "critical"
+                  DeclName
+                    Name: "standard"
+                ]
+            ]
+        Instance
+          Kind: transition
+          Full: morph.lifecycle.transition
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: from
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_source
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "draft"
+                      ]
+                  ]
+              ]
+            SlotValue
+              Label: to
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_target
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "in_progress"
+                      ]
+                  ]
+              ]
+            SlotValue
+              Label: trigger
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_trigger
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: first
+                      Values: [
+                        Started
+                      ]
+                    SlotValue
+                      Label: more
+                      Values: [
+                        Resumed
+                      ]
+                    SlotValue
+                      Label: condition
+                      Values: [
+                        Compare
+                          Op: !=
+                          X: Path
+                            Parts: [
+                              "actor"
+                            ]
+                          Y: Literal
+                            Tok: reserved word "none"
+                      ]
+                  ]
+              ]
+          ]
+        Instance
+          Kind: transition
+          Full: morph.lifecycle.transition
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: from
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_source
+                  Header: 2
+                  Slots: [
+                    SlotValue
+                      Label: states
+                      Values: [
+                        "draft"
+                        "in_progress"
+                      ]
+                  ]
+              ]
+            SlotValue
+              Label: to
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_target
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "cancelled"
+                      ]
+                  ]
+              ]
+          ]
+          Clauses: [
+            ClauseValue
+              Clause: 'by'
+              Slots: [
+                SlotValue
+                  Label: actors
+                  Values: [
+                    Role
+                      Name: "Owner"
+                  ]
+              ]
+          ]
+        Instance
+          Kind: transition
+          Full: morph.lifecycle.transition
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: from
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_source
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "in_progress"
+                      ]
+                  ]
+              ]
+            SlotValue
+              Label: to
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_target
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "done"
+                      ]
+                  ]
+              ]
+          ]
+          Clauses: [
+            ClauseValue
+              Clause: 'by'
+              Slots: [
+                SlotValue
+                  Label: actors
+                  Values: [
+                    Mention
+                      Name: john_doe
+                  ]
+              ]
+            ClauseValue
+              Clause: 'requires'
+              Slots: [
+                SlotValue
+                  Label: conditions
+                  Values: [
+                    Path
+                      Parts: [
+                        "review"
+                        "passed"
+                      ]
+                  ]
+              ]
+            ClauseValue
+              Clause: 'within'
+              Slots: [
+                SlotValue
+                  Label: limit
+                  Values: [
+                    Literal
+                      Tok: duration "2d"
+                  ]
+              ]
+          ]
+        Instance
+          Kind: transition
+          Full: morph.lifecycle.transition
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: from
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_source
+                  Header: 5
+                  Slots: [
+                    SlotValue
+                      Label: excluded
+                      Values: [
+                        "done"
+                        "cancelled"
+                      ]
+                  ]
+              ]
+            SlotValue
+              Label: to
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_target
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "on_hold"
+                      ]
+                  ]
+              ]
+          ]
+          Clauses: [
+            ClauseValue
+              Clause: 'by'
+              Slots: [
+                SlotValue
+                  Label: actors
+                  Values: [
+                    Role
+                      Name: "Lead"
+                  ]
+              ]
+          ]
+        Instance
+          Kind: transition
+          Full: morph.lifecycle.transition
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: from
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_source
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "on_hold"
+                      ]
+                  ]
+              ]
+            SlotValue
+              Label: to
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_target
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "previous"
+                      ]
+                  ]
+              ]
+          ]
+          Clauses: [
+            ClauseValue
+              Clause: 'by'
+              Slots: [
+                SlotValue
+                  Label: actors
+                  Values: [
+                    Role
+                      Name: "Lead"
+                  ]
+              ]
+          ]
+        Instance
+          Kind: transition
+          Full: morph.lifecycle.transition
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: from
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_source
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "done"
+                      ]
+                  ]
+              ]
+            SlotValue
+              Label: to
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_target
+                  Header: 1
+                  Slots: [
+                    SlotValue
+                      Label: state
+                      Values: [
+                        "cancelled"
+                      ]
+                  ]
+              ]
+            SlotValue
+              Label: trigger
+              Values: [
+                Instance
+                  Full: morph.lifecycle.transition_trigger
+                  Header: 2
+                  Slots: [
+                    SlotValue
+                      Label: delay
+                      Values: [
+                        Literal
+                          Tok: duration "30d"
+                      ]
+                  ]
+              ]
+          ]
+        Instance
+          Kind: guard
+          Full: morph.lifecycle.guard
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: lifecycle
+              Values: [
+                "main"
+              ]
+            SlotValue
+              Label: condition
+              Values: [
+                Compare
+                  Op: !=
+                  X: Path
+                    Parts: [
+                      "owner"
+                    ]
+                  Y: Literal
+                    Tok: reserved word "none"
+              ]
+          ]
+        Instance
+          Kind: migrate
+          Full: morph.lifecycle.migrate
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: version
+              Values: [
+                Literal
+                  Tok: version "v2"
+              ]
+          ]
+          Clauses: [
+            ClauseValue
+              Clause: statement:
+              Slots: [
+                SlotValue
+                  Label: statement
+                  Values: [
+                    Instance
+                      Full: morph.lifecycle.migration
+                      Header: 1
+                      Slots: [
+                        SlotValue
+                          Label: path
+                          Values: [
+                            Path
+                              Parts: [
+                                "priority"
+                              ]
+                          ]
+                        SlotValue
+                          Label: value
+                          Values: [
+                            Literal
+                              Tok: number "1"
+                          ]
+                      ]
+                  ]
+              ]
+            ClauseValue
+              Clause: statement:
+              Slots: [
+                SlotValue
+                  Label: statement
+                  Values: [
+                    Instance
+                      Full: morph.lifecycle.migration
+                      Header: 2
+                      Slots: [
+                        SlotValue
+                          Label: from
+                          Values: [
+                            "review"
+                          ]
+                        SlotValue
+                          Label: to
+                          Values: [
+                            "coding"
+                          ]
+                      ]
+                  ]
+              ]
+          ]
+      ]
+  ]

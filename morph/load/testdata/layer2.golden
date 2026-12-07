@@ -1,0 +1,351 @@
+File
+  Module: Module
+    Name: test.layer2
+  Imports: [
+    Import
+      Path: morph.rules
+    Import
+      Path: morph.governance
+  ]
+  Defs: [
+    Instance
+      Kind: board
+      Full: morph.governance.board
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: name
+          Values: [
+            DeclName
+              Name: "Council"
+          ]
+      ]
+      Clauses: [
+        ClauseValue
+          Clause: 'members'
+          Slots: [
+            SlotValue
+              Label: people
+              Values: [
+                Mention
+                  Name: john_doe
+                Mention
+                  Name: jane_doe
+                Agent
+                  Name: "Reviewer"
+              ]
+          ]
+        ClauseValue
+          Clause: 'quorum'
+          Slots: [
+            SlotValue
+              Label: size
+              Values: [
+                Literal
+                  Tok: number "2"
+              ]
+          ]
+        ClauseValue
+          Clause: 'agents'
+          Slots: [
+            SlotValue
+              Label: vote
+              Values: [
+                "advisory"
+              ]
+          ]
+      ]
+    Instance
+      Kind: requirement
+      Full: morph.rules.requirement
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: name
+          Values: [
+            DeclName
+              Name: "TwoReviews"
+          ]
+        SlotValue
+          Label: scope
+          Values: [
+            Request
+          ]
+      ]
+      Clauses: [
+        ClauseValue
+          Clause: 'when'
+          Slots: [
+            SlotValue
+              Label: condition
+              Values: [
+                Compare
+                  Op: =
+                  X: Path
+                    Parts: [
+                      "status"
+                    ]
+                  Y: Path
+                    Parts: [
+                      "review"
+                    ]
+              ]
+          ]
+        ClauseValue
+          Clause: 'require'
+          Slots: [
+            SlotValue
+              Label: condition
+              Values: [
+                Compare
+                  Op: >=
+                  X: Aggregate
+                    Fn: count
+                    Value: Path
+                      Parts: [
+                        "r"
+                      ]
+                    Var: "r"
+                    In: Path
+                      Parts: [
+                        "reviews"
+                      ]
+                    Where: Path
+                      Parts: [
+                        "r"
+                        "approved"
+                      ]
+                  Y: Literal
+                    Tok: number "2"
+              ]
+          ]
+        ClauseValue
+          Clause: 'because'
+          Slots: [
+            SlotValue
+              Label: reason
+              Values: [
+                Literal
+                  Tok: string "\"Two people see every change\""
+              ]
+          ]
+      ]
+      Nested: [
+        Instance
+          Kind: source
+          Full: morph.rules.source
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: origin
+              Values: [
+                Call
+                  Fn: Path
+                    Parts: [
+                      "standard"
+                    ]
+                  Args: [
+                    Literal
+                      Tok: string "\"ISO/IEC 27001:2022\""
+                    Literal
+                      Tok: string "\"A.8.32\""
+                  ]
+              ]
+          ]
+        Instance
+          Kind: waivable
+          Full: morph.rules.waivable
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: approvers
+              Values: [
+                Collective
+                  Name: Council
+              ]
+          ]
+      ]
+    Instance
+      Kind: invariant
+      Full: morph.rules.invariant
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: name
+          Values: [
+            DeclName
+              Name: "NoNegativeStock"
+          ]
+        SlotValue
+          Label: scope
+          Values: [
+            Item
+          ]
+      ]
+      Clauses: [
+        ClauseValue
+          Clause: 'require'
+          Slots: [
+            SlotValue
+              Label: condition
+              Values: [
+                Compare
+                  Op: >=
+                  X: Path
+                    Parts: [
+                      "stock"
+                    ]
+                  Y: Literal
+                    Tok: number "0"
+              ]
+          ]
+      ]
+    RuleDef
+      Name: DeclName
+        Name: "Approved"
+      On: Request
+      Header: [
+        Instance
+          Kind: satisfies
+          Full: morph.rules.satisfies
+          Header: 1
+          Slots: [
+            SlotValue
+              Label: requirements
+              Values: [
+                TwoReviews
+              ]
+          ]
+      ]
+      Clauses: [
+        Require
+          Cond: Path
+            Parts: [
+              "approved"
+            ]
+      ]
+    Instance
+      Kind: request
+      Full: morph.governance.request
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: id
+          Values: [
+            Literal
+              Tok: request ID "REQ-1"
+          ]
+        SlotValue
+          Label: title
+          Values: [
+            Literal
+              Tok: string "\"Faster checkout\""
+          ]
+      ]
+      Clauses: [
+        ClauseValue
+          Clause: 'goal'
+          Slots: [
+            SlotValue
+              Label: target
+              Values: [
+                "Checkout"
+              ]
+          ]
+        ClauseValue
+          Clause: 'affects'
+          Slots: [
+            SlotValue
+              Label: parts
+              Values: [
+                Path
+                  Parts: [
+                    "Cart"
+                  ]
+                Path
+                  Parts: [
+                    "Payment"
+                    "flow"
+                  ]
+              ]
+          ]
+        ClauseValue
+          Clause: 'must'
+          Slots: [
+            SlotValue
+              Label: conditions
+              Values: [
+                Path
+                  Parts: [
+                    "tests"
+                    "passed"
+                  ]
+                Path
+                  Parts: [
+                    "review"
+                    "done"
+                  ]
+              ]
+          ]
+        ClauseValue
+          Clause: 'owner'
+          Slots: [
+            SlotValue
+              Label: who
+              Values: [
+                Mention
+                  Name: john_doe
+              ]
+          ]
+        ClauseValue
+          Clause: 'reviewer'
+          Slots: [
+            SlotValue
+              Label: people
+              Values: [
+                Mention
+                  Name: jane_doe
+                Mention
+                  Name: richard_roe
+              ]
+          ]
+      ]
+    Instance
+      Kind: precedence
+      Full: morph.rules.precedence
+      Header: 1
+      Slots: [
+        SlotValue
+          Label: name
+          Values: [
+            DeclName
+              Name: "Law"
+          ]
+      ]
+      Clauses: [
+        ClauseValue
+          Clause: 'ranks'
+          Slots: [
+            SlotValue
+              Label: highest
+              Values: [
+                "constitution"
+              ]
+            SlotValue
+              Label: lower
+              Values: [
+                "statute"
+                "regulation"
+              ]
+          ]
+        ClauseValue
+          Clause: 'then'
+          Slots: [
+            SlotValue
+              Label: order
+              Values: [
+                "specific"
+              ]
+          ]
+      ]
+  ]
