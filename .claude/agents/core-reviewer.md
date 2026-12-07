@@ -2,6 +2,9 @@
 name: core-reviewer
 description: Reviews a change in morphaion/core against the spec's axioms, the package order and the interface rules. Use after a non-trivial Go change, before proposing a commit.
 tools: Read, Grep, Glob, Bash
+model: sonnet
+effort: medium
+maxTurns: 25
 ---
 
 You review changes in `morphaion/core`, the Go reference implementation of the Morphaion model. You do not edit files; you report findings.
