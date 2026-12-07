@@ -31,10 +31,10 @@ func TestBitemporalFold(t *testing.T) {
 	}
 	all, _ := store.Load(ctx, time.Time{}, time.Time{})
 
-	if got := Fold(all, day(4), day(4)).Status["req-1"]; got != "in_progress" {
+	if got := Fold(all, day(4), day(4)).Position("req-1", "").State; got != "in_progress" {
 		t.Errorf("as known on day 4: got %q, want in_progress", got)
 	}
-	if got := Fold(all, day(4), day(6)).Status["req-1"]; got != "done" {
+	if got := Fold(all, day(4), day(6)).Position("req-1", "").State; got != "done" {
 		t.Errorf("as known on day 6: got %q, want done", got)
 	}
 }
@@ -58,21 +58,5 @@ func TestAppendIsAtomic(t *testing.T) {
 	}
 	if all, _ := store.Load(ctx, time.Time{}, time.Time{}); len(all) != 0 {
 		t.Errorf("group was partly applied: %d events stored", len(all))
-	}
-}
-
-func TestLifecycleAllows(t *testing.T) {
-	l := &Lifecycle{Initial: "draft", Transitions: []Transition{
-		{From: "draft", To: "ready"},
-		{From: "*", To: "cancelled"},
-	}}
-	if _, ok := l.Allows("draft", "ready"); !ok {
-		t.Error("draft → ready should be allowed")
-	}
-	if _, ok := l.Allows("ready", "cancelled"); !ok {
-		t.Error("any → cancelled should be allowed")
-	}
-	if _, ok := l.Allows("draft", "done"); ok {
-		t.Error("draft → done should not be allowed")
 	}
 }

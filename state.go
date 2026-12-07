@@ -12,7 +12,7 @@ type State struct {
 	Entities  map[ID]Entity
 	Relations map[ID]Relation
 	Attrs     map[ID]map[string]any
-	Status    map[ID]string // current lifecycle state per entity
+	Positions map[ID]map[string]Position // per entity, per lifecycle name
 }
 
 // NewState returns an empty state.
@@ -21,7 +21,7 @@ func NewState() *State {
 		Entities:  map[ID]Entity{},
 		Relations: map[ID]Relation{},
 		Attrs:     map[ID]map[string]any{},
-		Status:    map[ID]string{},
+		Positions: map[ID]map[string]Position{},
 	}
 }
 
@@ -80,7 +80,35 @@ func (s *State) Apply(e Event) {
 		}
 	case Transitioned:
 		for _, id := range e.Targets {
-			s.Status[id] = str("to")
+			s.setPosition(id, str("lifecycle"), Position{State: str("to")})
+		}
+	case Started:
+		for _, id := range e.Targets {
+			p := s.Position(id, str("lifecycle"))
+			p.InFlight = &Flight{From: str("from"), To: str("to"), Started: e.ID, Since: e.ValidAt}
+			s.setPosition(id, str("lifecycle"), p)
+		}
+	case Aborted:
+		for _, id := range e.Targets {
+			p := s.Position(id, str("lifecycle"))
+			p.InFlight = nil
+			if to := str("else"); to != "" {
+				p.State = to
+			}
+			s.setPosition(id, str("lifecycle"), p)
 		}
 	}
+}
+
+// Position is where an entity stands in the named lifecycle ("" for the
+// unnamed one). A zero Position means it is still in the initial state.
+func (s *State) Position(entity ID, lifecycle string) Position {
+	return s.Positions[entity][lifecycle]
+}
+
+func (s *State) setPosition(entity ID, lifecycle string, p Position) {
+	if s.Positions[entity] == nil {
+		s.Positions[entity] = map[string]Position{}
+	}
+	s.Positions[entity][lifecycle] = p
 }

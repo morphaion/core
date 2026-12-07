@@ -52,7 +52,9 @@ const (
 	AttributeSet    ID = "attribute.set"
 	RelationCreated ID = "relation.created"
 	RelationEnded   ID = "relation.ended"
-	Transitioned    ID = "lifecycle.transitioned"
+	Transitioned    ID = "lifecycle.transitioned" // a transition completed
+	Started         ID = "lifecycle.started"      // a durable transition started
+	Aborted         ID = "lifecycle.aborted"      // a durable transition aborted
 	TypeDefined     ID = "type.defined"
 	TypeRevised     ID = "type.revised"
 )

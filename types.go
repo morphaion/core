@@ -20,8 +20,8 @@ type TypeDef struct {
 	Parent     ID // optional specialization, e.g. "rule" specializes "knowledge"
 	Attributes []AttrDef
 	Relations  []RelationRule
-	Lifecycle  *Lifecycle
-	EventTypes []ID // event types allowed on instances
+	Lifecycles []Lifecycle // independent lifecycles; see lifecycle.go
+	EventTypes []ID        // event types allowed on instances
 }
 
 // AttrDef declares one derived attribute.
@@ -36,33 +36,4 @@ type RelationRule struct {
 	Relation ID
 	Target   ID
 	Min, Max int // cardinality; Max 0 means unbounded
-}
-
-// Lifecycle is part of a type: allowed states and guarded transitions.
-type Lifecycle struct {
-	Initial     string
-	States      []string
-	Transitions []Transition
-}
-
-// Transition is an event type that moves an instance between states.
-type Transition struct {
-	From   string
-	To     string
-	Event  ID
-	Guards []ID // requirement IDs that must be satisfied (axiom 7)
-	Roles  []ID // roles allowed to perform it (axiom 8)
-}
-
-// Allows reports whether a transition from one state to another exists.
-func (l *Lifecycle) Allows(from, to string) (Transition, bool) {
-	if l == nil {
-		return Transition{}, false
-	}
-	for _, t := range l.Transitions {
-		if (t.From == from || t.From == "*") && t.To == to {
-			return t, true
-		}
-	}
-	return Transition{}, false
 }
