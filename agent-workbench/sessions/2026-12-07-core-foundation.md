@@ -22,3 +22,9 @@ Spec commit: morphaion/spec a325672. Plan: `plans/2026-12-07-core-foundation.md`
 - Conflicts are reported by the fold but not yet raised as Issues; that needs Issues in the core.
 - Group membership across `Record` calls is not checked (a store index by group would do it).
 - Still open from before: reaction event names (`T.s`), runtime for `holds`, `within`, `after`.
+
+## Later the same day: packages by role
+
+- Root files moved: `model` (primitives, types, lifecycle, seed, `CausedBy`), `state` (order, fold), `port`
+  (ports, `ErrDuplicate`), `eventlog` (`Log`, `New`). `Event.str` became the exported `Event.Text`.
+- Lifecycle tests are an external package (`model_test`) because they fold through `state`.

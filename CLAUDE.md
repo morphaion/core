@@ -30,8 +30,8 @@ These are axioms from the spec. Never break them.
 - Go 1.25+, standard library only. Add a dependency only after it is recorded as a decision in the spec's roadmap.
 - Before finishing any change: `gofmt -l . && go vet ./... && go test ./...`
 - New behaviour needs a test. Bitemporal behaviour needs a test that checks both "valid at" and "as of".
-- The core holds primitives, types, rules, ports and use cases (root package `core`). Adapters (stores, verifiers, rule engines, MCP, code hosts, ERP) go in their own packages under `adapter/`, never into the core types.
-- Collaborators come in as interfaces through constructors, and constructors return the interface, with a compile-time check (`var _ core.EventStore = (*store)(nil)`). Pure computations (`Fold`, `Sort`, `Seed`) stay plain functions.
+- Packages by role, each importing only the ones before it: `model` (primitives, types, lifecycles, seed), `state` (order and fold), `port` (driven ports), `eventlog` (use cases). Adapters (stores, verifiers, rule engines, MCP, code hosts, ERP) go in their own packages under `adapter/`, never into `model` or `state`.
+- Collaborators come in as interfaces through constructors, and constructors return the interface, with a compile-time check (`var _ port.EventStore = (*store)(nil)`). Pure computations (`Fold`, `Sort`, `Seed`) stay plain functions.
 - Code, comments and commit messages in English.
 - The core is Apache 2.0 (`LICENSE`, `NOTICE`; decided in the spec's roadmap, 2026-12-07). A new dependency must have a license compatible with it. Never change the license without Ismail's decision.
 

@@ -1,7 +1,7 @@
-// Package core holds Morphaion's three primitives (Entity, Relation, Event),
-// the type system built on them, the state fold, and the ports the core
-// talks through. Adapters live in their own packages under adapter/.
-package core
+// Package model holds Morphaion's vocabulary: the three primitives
+// (Entity, Relation, Event), the type system built on them, lifecycles and
+// the bootstrap seed. It imports no other package of the module.
+package model
 
 import (
 	"errors"
@@ -74,7 +74,7 @@ var (
 )
 
 // Validate checks the axioms a single event must satisfy on its own.
-// Rules that need other events (causes, groups) are checked by Log.Record.
+// Rules that need other events (causes, groups) are checked by eventlog.
 func (e Event) Validate() error {
 	switch {
 	case e.ID == "":
@@ -95,8 +95,8 @@ func (e Event) Validate() error {
 	return nil
 }
 
-// str reads a string from the payload; a missing or other value is "".
-func (e Event) str(key string) string {
+// Text reads a string from the payload; a missing or other value is "".
+func (e Event) Text(key string) string {
 	v, _ := e.Payload[key].(string)
 	return v
 }

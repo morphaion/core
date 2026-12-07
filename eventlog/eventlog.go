@@ -1,23 +1,28 @@
-package core
+// Package eventlog is the core's use case over the event log: it records
+// events once the axioms that span events hold, and folds the state back
+// at any point.
+package eventlog
 
 import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/morphaion/core/model"
+	"github.com/morphaion/core/port"
+	"github.com/morphaion/core/state"
 )
 
-// Log is the core's use case over the event log: it records events once
-// the axioms hold, and folds the state back at any point.
+// Log records events and folds the state back.
 type Log interface {
 	// Record checks every event and appends them as one atomic group.
-	Record(ctx context.Context, events ...Event) error
+	Record(ctx context.Context, events ...model.Event) error
 	// State folds the state at a point.
-	State(ctx context.Context, at At) (*State, error)
+	State(ctx context.Context, at state.At) (*state.State, error)
 }
 
 // Recording errors.
 var (
-	ErrDuplicate          = errors.New("event ID already exists")
 	ErrUnknownCause       = errors.New("cause is not recorded")
 	ErrCauseRecordedLater = errors.New("cause is recorded after its effect")
 	ErrCauseValidLater    = errors.New("cause is valid after its effect")
@@ -26,15 +31,15 @@ var (
 )
 
 type eventLog struct {
-	store EventStore
+	store port.EventStore
 }
 
 var _ Log = (*eventLog)(nil)
 
-// NewLog returns a Log over the store.
-func NewLog(store EventStore) Log { return &eventLog{store: store} }
+// New returns a Log over the store.
+func New(store port.EventStore) Log { return &eventLog{store: store} }
 
-func (l *eventLog) Record(ctx context.Context, events ...Event) error {
+func (l *eventLog) Record(ctx context.Context, events ...model.Event) error {
 	if err := l.check(ctx, events); err != nil {
 		return err
 	}
@@ -43,17 +48,17 @@ func (l *eventLog) Record(ctx context.Context, events ...Event) error {
 
 // check enforces the axioms that span events (semantics 1.1 and 1.3) and
 // returns every violation found.
-func (l *eventLog) check(ctx context.Context, events []Event) error {
+func (l *eventLog) check(ctx context.Context, events []model.Event) error {
 	var errs []error
-	batch := make(map[ID]Event, len(events))
-	groupTime := map[ID]Event{}
-	var wanted []ID
+	batch := make(map[model.ID]model.Event, len(events))
+	groupTime := map[model.ID]model.Event{}
+	var wanted []model.ID
 	for _, e := range events {
 		if err := e.Validate(); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", e.ID, err))
 		}
 		if _, dup := batch[e.ID]; dup {
-			errs = append(errs, fmt.Errorf("%w: %s", ErrDuplicate, e.ID))
+			errs = append(errs, fmt.Errorf("%w: %s", port.ErrDuplicate, e.ID))
 		}
 		batch[e.ID] = e
 		if e.Group != nil {
@@ -72,7 +77,7 @@ func (l *eventLog) check(ctx context.Context, events []Event) error {
 	}
 	for _, e := range events {
 		if _, ok := stored[e.ID]; ok {
-			errs = append(errs, fmt.Errorf("%w: %s", ErrDuplicate, e.ID))
+			errs = append(errs, fmt.Errorf("%w: %s", port.ErrDuplicate, e.ID))
 		}
 		for _, id := range e.Causes {
 			c, ok := batch[id]
@@ -92,20 +97,20 @@ func (l *eventLog) check(ctx context.Context, events []Event) error {
 	// Stored events cannot name events that were not yet recorded, so a
 	// cycle can only run through the batch.
 	for _, e := range events {
-		if causes(batch, e.ID, e.ID) {
+		if model.CausedBy(batch, e.ID, e.ID) {
 			errs = append(errs, fmt.Errorf("%w: %s", ErrCausalCycle, e.ID))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-func (l *eventLog) State(ctx context.Context, at At) (*State, error) {
-	var events []Event
+func (l *eventLog) State(ctx context.Context, at state.At) (*state.State, error) {
+	var events []model.Event
 	for e, err := range l.store.Scan(ctx, at) {
 		if err != nil {
 			return nil, err
 		}
 		events = append(events, e)
 	}
-	return Fold(events, at), nil
+	return state.Fold(events, at), nil
 }
