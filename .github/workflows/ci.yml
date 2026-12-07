@@ -1,0 +1,44 @@
+name: ci
+
+# Pull requests, and main after a merge; a branch push alone would run it twice.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      # The tests read the specification from ../spec; a missing spec fails them.
+      - uses: actions/checkout@v4
+        with:
+          path: core
+      - uses: actions/checkout@v4
+        with:
+          repository: morphaion/spec
+          path: spec
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.mod
+      - name: gofmt
+        working-directory: core
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: vet
+        working-directory: core
+        run: go vet ./...
+      - name: lint
+        working-directory: core
+        run: go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 ./...
+      # The tests include TestSpecRun: every spec example parses or is listed,
+      # with its spec issue, in morph/load/testdata/spec-known-failures.txt.
+      - name: test
+        working-directory: core
+        run: go test ./...
+      - name: parse the standard packages
+        working-directory: core
+        run: go run ./cmd/morph parse ../spec/packages/*.morph
