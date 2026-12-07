@@ -19,16 +19,35 @@
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/go-format-vet.sh" }
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/go-format-vet.sh"
+          }
         ]
       }
     ],
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/go-gate.sh", "timeout": 300 }
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/go-gate.sh",
+            "timeout": 300
+          }
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "agent-tools": {
+      "source": {
+        "source": "github",
+        "repo": "morphaion/agent-tools"
+      },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "morphaion@agent-tools": true
   }
 }
