@@ -23,7 +23,7 @@ go.work.sum
 !.env.example
 
 # AI agents and assistants
-# Shared agent config (CLAUDE.md, .claude/commands, .claude/settings.json) stays in git;
+# Shared agent config (AGENTS.md, CLAUDE.md, .claude/settings.json, agents, skills, hooks) stays in git;
 # personal and local state does not.
 CLAUDE.local.md
 .claude/settings.local.json
