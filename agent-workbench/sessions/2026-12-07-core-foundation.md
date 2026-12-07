@@ -28,3 +28,15 @@ Spec commit: morphaion/spec a325672. Plan: `plans/2026-12-07-core-foundation.md`
 - Root files moved: `model` (primitives, types, lifecycle, seed, `CausedBy`), `state` (order, fold), `port`
   (ports, `ErrDuplicate`), `eventlog` (`Log`, `New`). `Event.str` became the exported `Event.Text`.
 - Lifecycle tests are an external package (`model_test`) because they fold through `state`.
+
+## Later the same day: parser milestone 1, the lexer
+
+- Plan: `plans/2026-12-07-morph-parser.md` (accepted: spec checked out next to core in CI, emoji table by
+  `go generate`, packages under `morph/`).
+- `morph/token`, `morph/lexer` (all of grammar part B; emoji from a generated Unicode 16.0 table; XID from the
+  standard library's categories), `internal/spectest` (finds `../spec` or `MORPH_SPEC`; fails in CI, skips elsewhere).
+- Every `.morph` file of the spec now lexes cleanly. The first run found `10y` and `2h30m`, which the grammar did not
+  allow; the spec gained calendar units and compound durations (semantics 1.6).
+- Not done: NFC normalization of the source (B.1) needs Unicode tables the standard library lacks; source is expected
+  in NFC for now.
+- Next: milestone 2, the kernel parser.
