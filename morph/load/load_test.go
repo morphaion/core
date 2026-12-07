@@ -153,28 +153,73 @@ func TestSpecPackages(t *testing.T) {
 	}
 }
 
-// TestSpecRun parses every Morph file of the spec and logs the result,
-// one line per file. It asserts nothing: making the examples parse is
-// milestone 5 (morphaion/core#2). Run with -v to read it.
+// TestSpecRun parses every Morph file of the spec. A file that fails must
+// be listed in testdata/spec-known-failures.txt with the spec issues that
+// track it; a listed file that parses must leave the list. -v logs every
+// error, for the example-triager agent.
 func TestSpecRun(t *testing.T) {
 	l := specLoader(t)
 	root := spectest.Dir(t)
+	known := knownFailures(t, "testdata/spec-known-failures.txt")
 	ok, files := 0, spectest.MorphFiles(t)
 	for _, path := range files {
 		src, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		rel, _ := filepath.Rel(root, path)
-		if _, err := parseWith(l, rel, string(src)); err != nil {
-			first, _, _ := strings.Cut(err.Error(), "\n")
-			t.Logf("FAIL %s (%d errors): %s", rel, strings.Count(err.Error(), "\n")+1, first)
-			continue
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			t.Fatal(err)
 		}
-		ok++
-		t.Logf("ok   %s", rel)
+		rel = filepath.ToSlash(rel)
+		issues, listed := known[rel]
+		delete(known, rel)
+		_, err = parseWith(l, rel, string(src))
+		switch {
+		case err == nil && listed:
+			t.Errorf("%s parses now: remove it from the known failures (%s)", rel, issues)
+		case err == nil:
+			ok++
+			t.Logf("ok   %s", rel)
+		case listed:
+			t.Logf("FAIL %s (known, %s)", rel, issues)
+		default:
+			t.Errorf("%s fails and is not a known failure (its errors follow)", rel)
+		}
+		if err != nil {
+			for _, e := range strings.Split(err.Error(), "\n") {
+				t.Logf("       %s", e)
+			}
+		}
+	}
+	for rel := range known {
+		t.Errorf("%s is a known failure but not a spec file", rel)
 	}
 	t.Logf("spec run: %d of %d files parse", ok, len(files))
+}
+
+// knownFailures reads "path issue..." lines; # starts a comment.
+func knownFailures(t *testing.T, path string) map[string]string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := map[string]string{}
+	for _, line := range strings.Split(string(data), "\n") {
+		if line = strings.TrimSpace(line); line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		file, issues, found := strings.Cut(line, " ")
+		if !found {
+			t.Fatalf("%s: %q names no issue", path, line)
+		}
+		if _, dup := known[file]; dup {
+			t.Fatalf("%s: %s is listed twice", path, file)
+		}
+		known[file] = issues
+	}
+	return known
 }
 
 func FuzzParseWithPackages(f *testing.F) {

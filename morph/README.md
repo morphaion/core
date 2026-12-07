@@ -76,8 +76,9 @@ then matched against their compiled patterns.
   (`load/testdata/*.morph`, refreshed with `go test ./morph/load -update`); errors (not imported, unknown clause,
   missing `once`, repeated `optional`, no header, a kind in the wrong place, layer violation, import cycle); every
   standard package loads through its imports; a fuzz test with the packages in scope. `TestSpecRun` parses every
-  Morph file of the spec and logs one line per file (`go test ./morph/load -run TestSpecRun -v`); it asserts nothing
-  until milestone 5.
+  Morph file of the spec. A file that fails must be listed in `load/testdata/spec-known-failures.txt` with the
+  morphaion/spec issues that track it, and a listed file that parses must leave the list. With `-v` it logs every
+  error, which is what the `example-triager` agent reads.
 
 ## What the toolchain has found in the spec
 
