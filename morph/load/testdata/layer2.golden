@@ -249,7 +249,8 @@ File
             SlotValue
               Label: target
               Values: [
-                "Checkout"
+                Literal
+                  Tok: request ID "GOAL-1"
               ]
           ]
         ClauseValue

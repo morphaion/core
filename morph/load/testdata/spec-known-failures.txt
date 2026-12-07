@@ -1,31 +1,13 @@
 # Spec files that do not parse yet, each with the morphaion/spec issues that
 # track why. TestSpecRun fails when a file not listed here fails, and when a
 # listed file parses: then remove its line.
-examples/chemistry/reactions.morph spec#18 spec#19
-examples/constitution/amendments.morph spec#18
-examples/constitution/constitution.morph spec#18
-examples/constitution/judicial-review.morph spec#18
-examples/constitution/legislation.morph spec#18 spec#19
-examples/constitution/rights.morph spec#18 spec#19
-examples/health/care.morph spec#18 spec#19
+examples/chemistry/reactions.morph spec#19
+examples/constitution/legislation.morph spec#19
+examples/constitution/rights.morph spec#19
+examples/health/care.morph spec#19
 examples/health/clinical.morph spec#19
-examples/ipod/changes/01-2001-10-first.morph spec#18
-examples/ipod/changes/02-2002-07-touch-wheel.morph spec#18
-examples/ipod/changes/03-2003-04-dock.morph spec#18
-examples/ipod/changes/04-2004-02-mini.morph spec#18
-examples/ipod/changes/05-2004-07-click-wheel.morph spec#18
-examples/ipod/changes/06-2004-10-photo.morph spec#18
-examples/ipod/changes/07-2005-01-shuffle.morph spec#18
-examples/ipod/changes/08-2005-06-photo-merged.morph spec#18
-examples/ipod/changes/09-2005-09-nano.morph spec#18
-examples/ipod/changes/10-2005-10-video.morph spec#18
-examples/ipod/changes/11-2007-09-classic.morph spec#18
-examples/ipod/changes/12-2009-03-remote.morph spec#18
-examples/ipod/changes/final.morph spec#18
 examples/processor/design.morph spec#19
-examples/processor/flow.morph spec#18 spec#19
-examples/shortest-path/routes.morph spec#18
-examples/sports/basketball.morph spec#18
+examples/processor/flow.morph spec#19
 examples/sports/football.morph spec#19
-examples/whitepaper/paper.morph spec#18 spec#19
-examples/whitepaper/review.morph spec#18 spec#19
+examples/whitepaper/paper.morph spec#19
+examples/whitepaper/review.morph spec#19

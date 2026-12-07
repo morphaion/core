@@ -27,7 +27,7 @@ rule Approved on Request satisfies TwoReviews {
 }
 
 request REQ-1 "Faster checkout" {
-  goal Checkout
+  goal GOAL-1
   affects Cart, Payment.flow
   must tests.passed, review.done
   owner @john_doe
