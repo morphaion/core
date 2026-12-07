@@ -1,51 +1,11 @@
 # CLAUDE.md
 
-Guidance for Claude Code and other AI agents working in this repository.
+@AGENTS.md
 
-## What this is
+## Claude Code
 
-`morphaion/core` is the Go reference implementation of the Morphaion model. The specification it implements lives in the sibling repository `../spec` (github.com/morphaion/spec). When in doubt about what a concept means, the spec wins; if the code needs the spec to change, say so and change the spec first.
+The shared configuration is in `.claude/` and tracked in git. Personal settings go in `.claude/settings.local.json`, which git ignores.
 
-## Read first
-
-1. `../spec/docs/model.md`: the full specification, especially §3 (primitives), §4 (standard concepts) and §5 (axioms)
-2. `../spec/docs/roadmap.md`: what is decided and what is open
-3. `agent-workbench/sessions/`: handoff notes from earlier sessions, newest first
-
-If `../spec` is not present, read the same files on GitHub.
-
-## Rules that must hold in code
-
-These are axioms from the spec. Never break them.
-
-- Every event has exactly one actor and both timestamps (`Event.Validate`).
-- State changes only through events. Events are never updated or deleted; corrections are new events.
-- An event group is appended entirely or not at all.
-- State is never stored as truth; it is folded from events (bitemporal: valid time and recorded time).
-- Collective decisions are derived from individual vote events plus a consensus requirement; there are no multi-actor events.
-- Knowledge produced by an agent stays *proposed* until an authorized actor approves it.
-
-## Working here
-
-- Go 1.25+, standard library only. Add a dependency only after it is recorded as a decision in the spec's roadmap.
-- Before finishing any change: `gofmt -l . && go vet ./... && go test ./...`
-- New behaviour needs a test. Bitemporal behaviour needs a test that checks both "valid at" and "as of".
-- Packages by role, each importing only the ones before it: `model` (primitives, types, lifecycles, seed), `state` (order and fold), `port` (driven ports), `eventlog` (use cases). Adapters (stores, verifiers, rule engines, MCP, code hosts, ERP) go in their own packages under `adapter/`, never into `model` or `state`.
-- Collaborators come in as interfaces through constructors, and constructors return the interface, with a compile-time check (`var _ port.EventStore = (*store)(nil)`). Pure computations (`Fold`, `Sort`, `Seed`) stay plain functions.
-- Code, comments and commit messages in English.
-- The core is Apache 2.0 (`LICENSE`, `NOTICE`; decided in the spec's roadmap, 2026-12-07). A new dependency must have a license compatible with it. Never change the license without Ismail's decision.
-
-## Module
-
-`github.com/morphaion/core`. Keep this path; other code will import it.
-
-## Agent workbench
-
-Use `agent-workbench/` for anything produced while working that is not product code:
-
-- `plans/`: a plan before a non-trivial change (one file per task)
-- `notes/`: findings, benchmarks, design drafts
-- `sessions/`: a short handoff note at the end of a working session
-- `scratch/`: throwaway files; ignored by git
-
-At the end of a session, write a handoff note in `sessions/` named `YYYY-MM-DD-topic.md`.
+- **After each edit of a `.go` file** a hook runs `gofmt -w` on it and `go vet` on its package. A vet failure comes back to you: fix it.
+- **When a turn ends with Go changes** a hook runs the gate (`gofmt -l .`, `go vet ./...`, `go test ./...`) and keeps you working until it passes.
+- **Agent `core-reviewer`** reviews a change against the axioms, the package order and the interface rules. Run it before proposing a commit.
