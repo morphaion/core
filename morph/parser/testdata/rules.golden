@@ -117,6 +117,24 @@ File
                 "blocked"
               ]
         Require
+          Cond: Not
+            X: Aggregate
+              Fn: exists
+              Value: Path
+                Parts: [
+                  "r"
+                ]
+              Var: "r"
+              In: Path
+                Parts: [
+                  "reviews"
+                ]
+              Where: Path
+                Parts: [
+                  "r"
+                  "rejected"
+                ]
+        Require
           Cond: Temporal
             X: Compare
               Op: !=

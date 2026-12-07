@@ -65,6 +65,8 @@ func TestErrors(t *testing.T) {
 		"type A renamed from B merged from [C] {}": "expected",
 		"derive d() { x }":                         "expected name",
 		"rule R on A { when x within 2d }":         `expected "of"`,
+		"type package { }":                         `"package" is reserved for future use`,
+		"type A { scenario: Text }":                `"scenario" is reserved for future use`,
 	}
 	for src, want := range cases {
 		_, err := parse(t, src)

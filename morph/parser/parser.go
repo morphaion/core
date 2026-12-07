@@ -156,6 +156,9 @@ func (r *reader) expectWord(w keyword.Word) token.Token {
 }
 
 func (r *reader) ident() ast.Ident {
+	if t := r.cur(); t.Kind == token.Reserved && keyword.IsFuture(t.Text) {
+		r.fail("%q is reserved for future use and cannot be a name", t.Text)
+	}
 	t := r.expect(token.Name)
 	return ast.Ident{At: t.Pos, Name: t.Text}
 }

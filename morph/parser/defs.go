@@ -74,6 +74,9 @@ func (r *reader) members() []ast.Member {
 // ':' (or by 'as' or an origin) is a field.
 func (r *reader) member() ast.Member {
 	t := r.cur()
+	if t.Kind == token.Reserved && keyword.IsFuture(t.Text) {
+		r.ident() // reports the word as reserved for future use
+	}
 	if t.Kind == token.Name && r.startsField() {
 		return r.field(ast.PlaceField)
 	}

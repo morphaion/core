@@ -78,7 +78,7 @@ type Distinct struct {
 // Aggregate is sum(x for v in path where … over last d).
 type Aggregate struct {
 	At    token.Pos
-	Fn    keyword.Word // sum, count, min, max or avg
+	Fn    keyword.Word // sum, count, min, max, avg or exists
 	Value Expr
 	Var   Ident
 	In    *Path

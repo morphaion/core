@@ -23,6 +23,7 @@ const (
 	Min    Word = "min"
 	Max    Word = "max"
 	Avg    Word = "avg"
+	Exists Word = "exists"
 	And    Word = "and"
 	Or     Word = "or"
 	Not    Word = "not"
@@ -74,24 +75,54 @@ const (
 	Means    Word = "means"
 )
 
-var reserved = map[string]bool{}
+// Words reserved for future use (B.6): they have no meaning yet, and are
+// never names, so a later kernel can use them without breaking a model.
+const (
+	Package    Word = "package"    // package versions and sources
+	Use        Word = "use"        // package versions and sources
+	Export     Word = "export"     // package versions and sources
+	Public     Word = "public"     // visibility beyond internal
+	Private    Word = "private"    // visibility beyond internal
+	Let        Word = "let"        // local names in rules and derivations
+	Assert     Word = "assert"     // tests and competency questions in a model
+	Scenario   Word = "scenario"   // hypothetical overlays for what-if questions
+	Fact       Word = "fact"       // axioms of the model, checked like rules
+	Implies    Word = "implies"    // logical operator
+	Xor        Word = "xor"        // logical operator
+	Unknown    Word = "unknown"    // the third truth value
+	Always     Word = "always"     // temporal operator
+	Eventually Word = "eventually" // temporal operator
+)
+
+var reserved, future = map[string]bool{}, map[string]bool{}
 
 func init() {
 	for _, w := range []Word{
 		Module, Import, Type, Extend, Event, Relate, Rule, Derive,
-		Sum, Count, Min, Max, Avg, And, Or, Not, Self, None, True, False,
+		Sum, Count, Min, Max, Avg, Exists, And, Or, Not, Self, None, True, False,
 	} {
 		reserved[string(w)] = true
 	}
+	for _, w := range []Word{
+		Package, Use, Export, Public, Private, Let, Assert, Scenario,
+		Fact, Implies, Xor, Unknown, Always, Eventually,
+	} {
+		reserved[string(w)] = true
+		future[string(w)] = true
+	}
 }
 
-// IsReserved reports whether a word is reserved (B.6).
+// IsReserved reports whether a word is reserved (B.6), now or for future use.
 func IsReserved(word string) bool { return reserved[word] }
 
-// IsAggregate reports whether a word names an aggregate.
+// IsFuture reports whether a word is reserved for future use only.
+func IsFuture(word string) bool { return future[word] }
+
+// IsAggregate reports whether a word names an aggregate; exists is one
+// whose value is true or false.
 func IsAggregate(word string) bool {
 	switch Word(word) {
-	case Sum, Count, Min, Max, Avg:
+	case Sum, Count, Min, Max, Avg, Exists:
 		return true
 	}
 	return false

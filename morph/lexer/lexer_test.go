@@ -53,6 +53,7 @@ func TestTokens(t *testing.T) {
 		{"a # comment\nb", []tok{{token.Name, "a"}, {token.Name, "b"}}},
 		{"_x öğrenci", []tok{{token.Name, "_x"}, {token.Name, "öğrenci"}}},
 		{"none true not sum", []tok{{token.Reserved, "none"}, {token.Reserved, "true"}, {token.Reserved, "not"}, {token.Reserved, "sum"}}},
+		{"package assert scenario packages", []tok{{token.Reserved, "package"}, {token.Reserved, "assert"}, {token.Reserved, "scenario"}, {token.Name, "packages"}}},
 	}
 	for _, c := range cases {
 		got := lex(c.src)

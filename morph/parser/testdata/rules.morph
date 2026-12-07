@@ -10,6 +10,7 @@ rule Budget on CostCenter {
   require sum(p.amount for p in requests where p.active over last 30d) <= 95% of budget
   require count(r for r in reviews) >= 1 or owner in board.members
   require owner not in blocked
+  require not exists(r for r in reviews where r.rejected)
   require owner != none within 48h in BusinessDays of submitted
   require error_rate < 0.5% for 30m
   require -a + b * 2 - c / 4 = (d - e)
