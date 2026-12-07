@@ -40,3 +40,17 @@ Spec commit: morphaion/spec a325672. Plan: `plans/2026-12-07-core-foundation.md`
 - Not done: NFC normalization of the source (B.1) needs Unicode tables the standard library lacks; source is expected
   in NFC for now.
 - Next: milestone 2, the kernel parser.
+
+## Later the same day: parser milestone 2, the kernel parser
+
+- `morph/ast` (typed kernel nodes, kind declarations, a generic `Instance`, `Dump` for goldens) and `morph/parser`
+  (recursive descent, LL(2), recovery at the next definition, `Kinds` port with `NoKinds`).
+- All 7 standard packages parse. Golden tests (`testdata/*.morph`, `-update`), error and recovery tests, fuzz test.
+- Spec findings fixed on the way: reserved words used as a value (`place = module`) and as slot labels (`count`,
+  `event`); `kind … : rule` (a kind that takes another's clauses) added to the grammar; `within <path>` allowed, as the
+  `sla` example in the language needs; `between: Person, Person` in the theatre example became a set.
+- Probe over the examples: 8 of 47 files parse with the kernel alone; the rest stop at the first instance of a kind,
+  which is milestone 3 and 4.
+- To watch in milestone 4: an `Expr` slot followed by a clause keyword that the expression grammar also knows
+  (`within`, `for`, `in`, `not in`) is ambiguous; the matcher has to stop the expression before a clause keyword of
+  the kind.

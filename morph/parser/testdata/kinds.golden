@@ -1,0 +1,237 @@
+File
+  Module: Module
+    Name: acme.time
+    Layer: 3
+    Owner: Role
+      Name: "Maintainer"
+  Defs: [
+    KindDef
+      Name: DeclName
+        Name: "clock"
+      Doc: String
+        Value: Time that runs only while something is going on
+      Places: [
+        Place
+          Kind: type
+        Place
+          Kind: rule header
+        Place
+          Kind: field type
+        Place
+          Kind: inside
+          In: other.kind
+      ]
+      Items: [
+        KindItem
+          Kind: header
+          Pattern: [
+            Slot
+              Label: "name"
+              Types: [
+                Name
+              ]
+            Keyword
+              Word: "for"
+            Slot
+              Label: "subject"
+              Types: [
+                QName
+              ]
+          ]
+        KindItem
+          Kind: once
+          Pattern: [
+            Keyword
+              Word: "initially"
+            Slot
+              Label: "start"
+              Types: [
+                running
+                stopped
+              ]
+          ]
+        KindItem
+          Kind: many
+          Pattern: [
+            Keyword
+              Word: "runs"
+            Keyword
+              Word: "on"
+            Slot
+              Label: "events"
+              List: true
+              Types: [
+                QName
+              ]
+          ]
+        KindItem
+          Kind: optional
+          Pattern: [
+            Keyword
+              Word: "in"
+            Slot
+              Label: "calendar"
+              Types: [
+                QName
+              ]
+          ]
+        KindItem
+          Kind: native
+          Native: acme.time.clock
+          Version: version "v1"
+      ]
+    KindDef
+      Name: DeclName
+        Name: "state"
+      Items: [
+        KindItem
+          Kind: bare
+        KindItem
+          Kind: header
+          Pattern: [
+            Slot
+              Label: "name"
+              Types: [
+                DeclName
+              ]
+            Group
+              Items: [
+                Symbol
+                  Text: String
+                    Value: {
+                Slot
+                  Label: "children"
+                  List: true
+                  Types: [
+                    state
+                  ]
+                Symbol
+                  Text: String
+                    Value: }
+              ]
+              Repeat: ?
+          ]
+        KindItem
+          Kind: header
+          Pattern: [
+            Slot
+              Label: "from"
+              Types: [
+                Name
+              ]
+            Group
+              Items: [
+                Symbol
+                  Text: String
+                    Value: ->
+                Slot
+                  Label: "to"
+                  Types: [
+                    Name
+                  ]
+              ]
+              Repeat: +
+            Group
+              Items: [
+                Keyword
+                  Word: "or"
+                Slot
+                  Label: "more"
+                  Types: [
+                    QName
+                  ]
+              ]
+              Repeat: *
+            Group
+              Items: [
+                Keyword
+                  Word: "not"
+                Slot
+                  Label: "excluded"
+                  Types: [
+                    Name
+                  ]
+              ]
+              Repeat: ?
+          ]
+        KindItem
+          Kind: body inline
+        KindItem
+          Kind: native
+          Native: acme.time.state
+          Version: version "v2.1"
+      ]
+    KindDef
+      Name: DeclName
+        Name: "sla"
+      Doc: String
+        Value: A promise
+      Base: rule
+      Places: [
+        Place
+          Kind: module
+      ]
+      Items: [
+        KindItem
+          Kind: header
+          Pattern: [
+            Slot
+              Label: "name"
+              Types: [
+                Name
+              ]
+            Keyword
+              Word: "on"
+            Slot
+              Label: "subject"
+              Types: [
+                Type
+              ]
+          ]
+        KindItem
+          Kind: once
+          Pattern: [
+            Keyword
+              Word: "respond"
+            Keyword
+              Word: "within"
+            Slot
+              Label: "limit"
+              Types: [
+                Duration
+              ]
+          ]
+        KindItem
+          Kind: means
+          Means: [
+            RuleDef
+              Name: DeclName
+                Name: "name"
+              On: subject
+              Clauses: [
+                Require
+                  Cond: Temporal
+                    X: Compare
+                      Op: !=
+                      X: Path
+                        Parts: [
+                          "owner"
+                        ]
+                      Y: Literal
+                        Tok: reserved word "none"
+                    Op: within
+                    Limit: Path
+                      Parts: [
+                        "limit"
+                      ]
+                    Of: Path
+                      Parts: [
+                        "submitted"
+                      ]
+                Because
+                  Reason: String
+                    Value: Service level agreement
+              ]
+          ]
+      ]
+  ]

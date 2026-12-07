@@ -1,0 +1,30 @@
+morph v1
+module billing.core renamed from billing owner role(FinanceLead)
+import morph.lifecycle
+import sales.Customer as Client
+
+type Invoice "A bill sent to a client" : Request {
+  amount: Decimal
+  client: Client
+  lines: list of Line
+  tags: set of Tag
+  extra: open
+  total as sum_total renamed from gross: Money
+}
+
+extend Invoice {
+  due: Date
+}
+
+internal event InvoiceSent {
+  invoice: Invoice
+  by: Actor
+}
+
+relate billed_to: Invoice -> Client { since: Date }
+relate covers: Invoice -> Order
+
+type Account merged from [sales.Customer, billing.Account] { }
+type Prospect split from sales.Customer where stage = prospect { }
+
+derive overdue(i: Invoice, today) { i.due < today and i.status != paid }

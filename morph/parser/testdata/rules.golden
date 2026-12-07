@@ -1,0 +1,253 @@
+File
+  Module: Module
+    Name: billing.rules
+  Defs: [
+    RuleDef
+      Name: DeclName
+        Name: "FourEyes"
+      On: Invoice
+      Clauses: [
+        When
+          Cond: Binary
+            Op: and
+            X: Compare
+              Op: >
+              X: Path
+                Parts: [
+                  "amount"
+                ]
+              Y: Literal
+                Tok: money "10_000 EUR"
+            Y: Not
+              X: Path
+                Parts: [
+                  "client"
+                  "trusted"
+                ]
+        Require
+          Cond: Compare
+            Op: >=
+            X: Call
+              Fn: Path
+                Parts: [
+                  "approvals"
+                ]
+              Args: [
+                Distinct
+                  From: Path
+                    Parts: [
+                      "requester"
+                    ]
+              ]
+            Y: Literal
+              Tok: number "2"
+        Because
+          Reason: String
+            Value: Large invoices need a second approver
+      ]
+    RuleDef
+      Name: DeclName
+        Name: "Budget"
+      On: CostCenter
+      Clauses: [
+        Require
+          Cond: Compare
+            Op: <=
+            X: Aggregate
+              Fn: sum
+              Value: Path
+                Parts: [
+                  "p"
+                  "amount"
+                ]
+              Var: "p"
+              In: Path
+                Parts: [
+                  "requests"
+                ]
+              Where: Path
+                Parts: [
+                  "p"
+                  "active"
+                ]
+              Over: duration "30d"
+            Y: PercentOf
+              Percent: percent "95%"
+              X: Path
+                Parts: [
+                  "budget"
+                ]
+        Require
+          Cond: Binary
+            Op: or
+            X: Compare
+              Op: >=
+              X: Aggregate
+                Fn: count
+                Value: Path
+                  Parts: [
+                    "r"
+                  ]
+                Var: "r"
+                In: Path
+                  Parts: [
+                    "reviews"
+                  ]
+              Y: Literal
+                Tok: number "1"
+            Y: In
+              X: Path
+                Parts: [
+                  "owner"
+                ]
+              Set: Path
+                Parts: [
+                  "board"
+                  "members"
+                ]
+        Require
+          Cond: In
+            X: Path
+              Parts: [
+                "owner"
+              ]
+            Not: true
+            Set: Path
+              Parts: [
+                "blocked"
+              ]
+        Require
+          Cond: Temporal
+            X: Compare
+              Op: !=
+              X: Path
+                Parts: [
+                  "owner"
+                ]
+              Y: Literal
+                Tok: reserved word "none"
+            Op: within
+            Limit: Literal
+              Tok: duration "48h"
+            Clock: in
+            Calendar: BusinessDays
+            Of: Path
+              Parts: [
+                "submitted"
+              ]
+        Require
+          Cond: Temporal
+            X: Compare
+              Op: <
+              X: Path
+                Parts: [
+                  "error_rate"
+                ]
+              Y: Literal
+                Tok: percent "0.5%"
+            Op: for
+            Limit: Literal
+              Tok: duration "30m"
+        Require
+          Cond: Compare
+            Op: =
+            X: Binary
+              Op: -
+              X: Binary
+                Op: +
+                X: Neg
+                  X: Path
+                    Parts: [
+                      "a"
+                    ]
+                Y: Binary
+                  Op: *
+                  X: Path
+                    Parts: [
+                      "b"
+                    ]
+                  Y: Literal
+                    Tok: number "2"
+              Y: Binary
+                Op: /
+                X: Path
+                  Parts: [
+                    "c"
+                  ]
+                Y: Literal
+                  Tok: number "4"
+            Y: Paren
+              X: Binary
+                Op: -
+                X: Path
+                  Parts: [
+                    "d"
+                  ]
+                Y: Path
+                  Parts: [
+                    "e"
+                  ]
+        Require
+          Cond: Binary
+            Op: or
+            X: Binary
+              Op: or
+              X: Compare
+                Op: =
+                X: Path
+                  Parts: [
+                    "release"
+                  ]
+                Y: Literal
+                  Tok: version "v2.1"
+              Y: Compare
+                Op: =
+                X: Path
+                  Parts: [
+                    "ticket"
+                  ]
+                Y: Literal
+                  Tok: request ID "REQ-481"
+            Y: Compare
+              Op: =
+              X: Path
+                Parts: [
+                  "lead"
+                ]
+              Y: Literal
+                Tok: mention "@john_doe"
+        Require
+          Cond: Binary
+            Op: and
+            X: Binary
+              Op: and
+              X: Compare
+                Op: >=
+                X: Path
+                  Parts: [
+                    "self"
+                    "limit"
+                  ]
+                Y: Literal
+                  Tok: duration "1y6mo"
+              Y: Compare
+                Op: <=
+                X: Path
+                  Parts: [
+                    "wait"
+                  ]
+                Y: Literal
+                  Tok: duration "2h30m"
+            Y: Compare
+              Op: =
+              X: Path
+                Parts: [
+                  "flag"
+                ]
+              Y: Literal
+                Tok: reserved word "true"
+        Because
+          Reason: String
+            Value: Spend stays inside the budget
+      ]
+  ]

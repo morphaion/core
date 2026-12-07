@@ -1,0 +1,168 @@
+File
+  Language: version "v1"
+  Module: Module
+    Name: billing.core
+    Origin: Origin
+      Kind: renamed
+      From: [
+        billing
+      ]
+    Owner: Role
+      Name: "FinanceLead"
+  Imports: [
+    Import
+      Path: morph.lifecycle
+    Import
+      Path: sales.Customer
+      Alias: "Client"
+  ]
+  Defs: [
+    TypeDef
+      Name: DeclName
+        Name: "Invoice"
+      Doc: String
+        Value: A bill sent to a client
+      Parent: Request
+      Members: [
+        Field
+          Name: DeclName
+            Name: "amount"
+          Type: TypeRef
+            Name: Decimal
+        Field
+          Name: DeclName
+            Name: "client"
+          Type: TypeRef
+            Name: Client
+        Field
+          Name: DeclName
+            Name: "lines"
+          Type: TypeRef
+            Collection: list
+            Name: Line
+        Field
+          Name: DeclName
+            Name: "tags"
+          Type: TypeRef
+            Collection: set
+            Name: Tag
+        Field
+          Name: DeclName
+            Name: "extra"
+          Type: Open
+        Field
+          Name: DeclName
+            Name: "total"
+            Alias: "sum_total"
+            Origin: Origin
+              Kind: renamed
+              From: [
+                gross
+              ]
+          Type: TypeRef
+            Name: Money
+      ]
+    ExtendDef
+      Target: Invoice
+      Members: [
+        Field
+          Name: DeclName
+            Name: "due"
+          Type: TypeRef
+            Name: Date
+      ]
+    EventDef
+      Internal: true
+      Name: DeclName
+        Name: "InvoiceSent"
+      Fields: [
+        Field
+          Name: DeclName
+            Name: "invoice"
+          Type: TypeRef
+            Name: Invoice
+        Field
+          Name: DeclName
+            Name: "by"
+          Type: TypeRef
+            Name: Actor
+      ]
+    RelationDef
+      Name: DeclName
+        Name: "billed_to"
+      From: Invoice
+      To: Client
+      Fields: [
+        Field
+          Name: DeclName
+            Name: "since"
+          Type: TypeRef
+            Name: Date
+      ]
+    RelationDef
+      Name: DeclName
+        Name: "covers"
+      From: Invoice
+      To: Order
+    TypeDef
+      Name: DeclName
+        Name: "Account"
+        Origin: Origin
+          Kind: merged
+          From: [
+            sales.Customer
+            billing.Account
+          ]
+    TypeDef
+      Name: DeclName
+        Name: "Prospect"
+        Origin: Origin
+          Kind: split
+          From: [
+            sales.Customer
+          ]
+          Where: Compare
+            Op: =
+            X: Path
+              Parts: [
+                "stage"
+              ]
+            Y: Path
+              Parts: [
+                "prospect"
+              ]
+    DeriveDef
+      Name: DeclName
+        Name: "overdue"
+      Params: [
+        Param
+          Name: "i"
+          Type: Invoice
+        Param
+          Name: "today"
+      ]
+      Body: Binary
+        Op: and
+        X: Compare
+          Op: <
+          X: Path
+            Parts: [
+              "i"
+              "due"
+            ]
+          Y: Path
+            Parts: [
+              "today"
+            ]
+        Y: Compare
+          Op: !=
+          X: Path
+            Parts: [
+              "i"
+              "status"
+            ]
+          Y: Path
+            Parts: [
+              "paid"
+            ]
+  ]

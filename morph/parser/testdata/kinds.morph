@@ -1,0 +1,28 @@
+module acme.time layer 3 owner role(Maintainer)
+
+kind clock "Time that runs only while something is going on" in type, rule header, field type, other.kind {
+  header   name: Name for subject: QName
+  once     initially start: running | stopped
+  many     runs on events: list of QName
+  optional in calendar: QName
+  native   acme.time.clock v1
+}
+
+kind state {
+  bare
+  header name: DeclName ( "{" children: list of state "}" )?
+  header from: Name ( "->" to: Name )+ ( or more: QName )* ( not excluded: Name )?
+  body inline
+  native acme.time.state v2.1
+}
+
+kind sla "A promise" : rule in module {
+  header name: Name on subject: Type
+  once   respond within limit: Duration
+  means {
+    rule name on subject {
+      require owner != none within limit of submitted
+      because "Service level agreement"
+    }
+  }
+}

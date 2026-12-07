@@ -1,0 +1,227 @@
+package parser
+
+import (
+	"github.com/morphaion/core/morph/ast"
+	"github.com/morphaion/core/morph/token"
+)
+
+// definition parses Definition ::= 'internal'? DefinitionBody.
+func (r *reader) definition() ast.Def {
+	internal := false
+	// LL(2): 'internal' before a definition marks it; otherwise it is a name.
+	if r.word("internal") && (r.peek().Kind == token.Reserved || r.peek().Kind == token.Name) {
+		r.next()
+		internal = true
+	}
+	t := r.cur()
+	switch {
+	case isWord(t, "type"):
+		return r.typeDef(internal)
+	case isWord(t, "extend"):
+		return r.extendDef(internal)
+	case isWord(t, "event"):
+		return r.eventDef(internal)
+	case isWord(t, "relate"):
+		return r.relationDef(internal)
+	case isWord(t, "rule"):
+		return r.ruleDef(internal)
+	case isWord(t, "derive"):
+		return r.deriveDef(internal)
+	case isWord(t, "kind") && r.peek().Kind == token.Name:
+		return r.kindDef(internal)
+	case t.Kind == token.Name && r.kinds.At(ast.PlaceModule, t.Text):
+		return r.instance()
+	case t.Kind == token.Name:
+		r.fail("unknown definition %q: not a kernel definition, and no imported package declares a kind of that name", t.Text)
+	}
+	r.fail("expected a definition, found %s", t)
+	return nil
+}
+
+// typeDef parses 'type' DeclName String? (':' QName)? Extension* '{' Member* '}'.
+func (r *reader) typeDef(internal bool) *ast.TypeDef {
+	d := &ast.TypeDef{At: r.next().Pos, Internal: internal, Name: r.declName()}
+	if r.is(token.String) {
+		s := r.str()
+		d.Doc = &s
+	}
+	if r.accept(token.Colon) {
+		q := r.qname()
+		d.Parent = &q
+	}
+	d.Header = r.extensions(ast.PlaceTypeHeader)
+	d.Members = r.members()
+	return d
+}
+
+// extendDef parses 'extend' QName '{' Member* '}'.
+func (r *reader) extendDef(internal bool) *ast.ExtendDef {
+	return &ast.ExtendDef{At: r.next().Pos, Internal: internal, Target: r.qname(), Members: r.members()}
+}
+
+func (r *reader) members() []ast.Member {
+	r.expect(token.LBrace)
+	var ms []ast.Member
+	for !r.is(token.RBrace) && !r.is(token.EOF) {
+		ms = append(ms, r.member())
+	}
+	r.expect(token.RBrace)
+	return ms
+}
+
+// member parses Member ::= Field | Extension. LL(2): a name followed by
+// ':' (or by 'as' or an origin) is a field.
+func (r *reader) member() ast.Member {
+	t := r.cur()
+	if t.Kind == token.Name && r.startsField() {
+		return r.field(ast.PlaceField)
+	}
+	if t.Kind == token.Name && r.kinds.At(ast.PlaceType, t.Text) {
+		return r.instance()
+	}
+	r.fail("expected a field (name: Type) or a kind placed among the members, found %s", t)
+	return nil
+}
+
+func (r *reader) startsField() bool {
+	n := r.peek()
+	return n.Kind == token.Colon || isWord(n, "as") || isWord(n, "renamed") || isWord(n, "merged") || isWord(n, "split")
+}
+
+// field parses Field ::= DeclName ':' FieldType Extension*.
+func (r *reader) field(place ast.PlaceKind) *ast.Field {
+	f := &ast.Field{Name: r.declName()}
+	r.expect(token.Colon)
+	f.Type = r.fieldType()
+	// An extension after the field is a kind placed on fields; a name
+	// followed by ':' is the next field.
+	for r.is(token.Name) && r.peek().Kind != token.Colon && r.kinds.At(place, r.cur().Text) {
+		f.Extension = append(f.Extension, r.instance())
+	}
+	return f
+}
+
+// fieldType parses FieldType ::= TypeRef | 'open' | Extension.
+func (r *reader) fieldType() ast.FieldType {
+	t := r.cur()
+	switch {
+	case t.Kind == token.Name && r.kinds.At(ast.PlaceFieldType, t.Text):
+		return r.instance()
+	case isWord(t, "open"):
+		r.next()
+		return &ast.Open{At: t.Pos}
+	case (isWord(t, "set") || isWord(t, "list")) && isWord(r.peek(), "of"):
+		r.next()
+		r.next()
+		return &ast.TypeRef{At: t.Pos, Collection: t.Text, Name: r.qname()}
+	}
+	return &ast.TypeRef{At: t.Pos, Name: r.qname()}
+}
+
+// eventDef parses 'event' DeclName Extension* '{' Field* '}'.
+func (r *reader) eventDef(internal bool) *ast.EventDef {
+	d := &ast.EventDef{At: r.next().Pos, Internal: internal, Name: r.declName()}
+	d.Header = r.extensions(ast.PlaceEventHeader)
+	d.Fields = r.fieldBlock()
+	return d
+}
+
+func (r *reader) fieldBlock() []*ast.Field {
+	r.expect(token.LBrace)
+	var fs []*ast.Field
+	for !r.is(token.RBrace) && !r.is(token.EOF) {
+		fs = append(fs, r.field(ast.PlaceField))
+	}
+	r.expect(token.RBrace)
+	return fs
+}
+
+// relationDef parses 'relate' DeclName ':' QName '->' QName Extension* ('{' Field* '}')?.
+func (r *reader) relationDef(internal bool) *ast.RelationDef {
+	d := &ast.RelationDef{At: r.next().Pos, Internal: internal, Name: r.declName()}
+	r.expect(token.Colon)
+	d.From = r.qname()
+	r.expect(token.Arrow)
+	d.To = r.qname()
+	d.Header = r.extensions(ast.PlaceTypeHeader)
+	if r.is(token.LBrace) {
+		d.Fields = r.fieldBlock()
+	}
+	return d
+}
+
+// ruleDef parses 'rule' DeclName 'on' QName Extension* '{' RuleClause* '}'.
+func (r *reader) ruleDef(internal bool) *ast.RuleDef {
+	d := &ast.RuleDef{At: r.next().Pos, Internal: internal, Name: r.declName()}
+	r.expectWord("on")
+	d.On = r.qname()
+	d.Header = r.extensions(ast.PlaceRuleHeader)
+	r.expect(token.LBrace)
+	for !r.is(token.RBrace) && !r.is(token.EOF) {
+		d.Clauses = append(d.Clauses, r.ruleClause())
+	}
+	r.expect(token.RBrace)
+	return d
+}
+
+// ruleClause parses RuleClause ::= 'when' Expr | 'require' Expr | 'because' String | Extension.
+func (r *reader) ruleClause() ast.RuleClause {
+	t := r.cur()
+	switch {
+	case isWord(t, "when"):
+		r.next()
+		return &ast.When{At: t.Pos, Cond: r.expr()}
+	case isWord(t, "require"):
+		r.next()
+		return &ast.Require{At: t.Pos, Cond: r.expr()}
+	case isWord(t, "because"):
+		r.next()
+		return &ast.Because{At: t.Pos, Reason: r.str()}
+	case t.Kind == token.Name && r.kinds.At(ast.PlaceRule, t.Text):
+		return r.instance()
+	}
+	r.fail("expected when, require, because or a kind placed among a rule's clauses, found %s", t)
+	return nil
+}
+
+// deriveDef parses 'derive' DeclName '(' Param (',' Param)* ')' '{' Expr '}'.
+func (r *reader) deriveDef(internal bool) *ast.DeriveDef {
+	d := &ast.DeriveDef{At: r.next().Pos, Internal: internal, Name: r.declName()}
+	r.expect(token.LParen)
+	d.Params = append(d.Params, r.param())
+	for r.accept(token.Comma) {
+		d.Params = append(d.Params, r.param())
+	}
+	r.expect(token.RParen)
+	r.expect(token.LBrace)
+	d.Body = r.expr()
+	r.expect(token.RBrace)
+	return d
+}
+
+func (r *reader) param() ast.Param {
+	p := ast.Param{Name: r.ident()}
+	if r.accept(token.Colon) {
+		q := r.qname()
+		p.Type = &q
+	}
+	return p
+}
+
+// extensions parses Extension* at a header place: names of kinds that
+// may stand there.
+func (r *reader) extensions(place ast.PlaceKind) []*ast.Instance {
+	var out []*ast.Instance
+	for r.is(token.Name) && r.kinds.At(place, r.cur().Text) {
+		out = append(out, r.instance())
+	}
+	return out
+}
+
+// instance parses an instance of a kind. The kernel parser knows where
+// instances stand but not how they are written: that is the kind's
+// pattern, matched in a later stage.
+func (r *reader) instance() *ast.Instance {
+	r.fail("instances of kinds are not parsed yet: %s", r.cur())
+	return nil
+}
